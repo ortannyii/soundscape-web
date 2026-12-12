@@ -7,6 +7,13 @@ export interface SceneSettings {
   lightIntensity: number
 }
 
+export interface SceneTheme {
+  readonly background: string
+  readonly accent: string
+  readonly light: string
+  readonly shade: string
+}
+
 export interface ScenePreset {
   readonly id: string
   readonly title: string
@@ -17,4 +24,9 @@ export interface ScenePreset {
   readonly cover: string
   readonly coverPosition: string
   readonly defaultSettings: Readonly<SceneSettings>
+  readonly subtitle: string
+  readonly soundTags: readonly string[]
+  readonly theme: SceneTheme
+  readonly route: string
+  readonly visualConfig: { readonly effect: 'rain' | 'snow' | 'forest' }
 }

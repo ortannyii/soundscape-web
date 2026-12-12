@@ -1,24 +1,79 @@
 <script setup lang="ts">
-import { nextTick, ref, watch } from 'vue'
+import { computed, nextTick, provide, ref, watch } from 'vue'
 import { RouterView, useRoute } from 'vue-router'
+import PageTransition from './components/PageTransition.vue'
 import SiteHeader from './components/SiteHeader.vue'
+import SoundPanel from './components/SoundPanel.vue'
+import { useAudioStore } from './stores/audio'
+import { useSceneStore } from './stores/scene'
+import { pageJourneyKey, type PageJourneyFrame } from './engines/pageJourney'
 
 const route = useRoute()
+const audioStore = useAudioStore()
+const sceneStore = useSceneStore()
+audioStore.initialize()
+const audioPageId = computed(() => {
+  if (route.name === 'home') return 'home'
+  if (route.name === 'explore') return sceneStore.currentSceneId
+  return null
+})
+watch(audioPageId, (pageId) => audioStore.setPage(pageId), { immediate: true })
 const mainContent = ref<HTMLElement | null>(null)
-
-watch(
-  () => route.path,
-  async () => {
-    await nextTick()
-    mainContent.value?.focus({ preventScroll: true })
+const pageTransition = ref<InstanceType<typeof PageTransition> | null>(null)
+const journeyFrame: Readonly<PageJourneyFrame> = {
+  get time() {
+    return pageTransition.value?.frame.time ?? -1
   },
+  get gather() {
+    return pageTransition.value?.frame.gather ?? 0
+  },
+  get originX() {
+    return pageTransition.value?.frame.originX ?? 0.5
+  },
+  get originY() {
+    return pageTransition.value?.frame.originY ?? 0.5
+  },
+  get radius() {
+    return pageTransition.value?.frame.radius ?? 0
+  },
+}
+const journeyActive = computed(() => pageTransition.value?.active ?? false)
+const showHeader = computed(
+  () =>
+    route.name !== 'explore' || route.query.view === 'library' || route.query.view === 'favorites',
 )
+
+provide(pageJourneyKey, {
+  active: journeyActive,
+  frame: journeyFrame,
+  start: (hero, button) => pageTransition.value?.start(hero, button) ?? false,
+})
+
+watch([() => route.path, journeyActive], async ([, active]) => {
+  if (active) return
+  await nextTick()
+  mainContent.value?.focus({ preventScroll: true })
+})
 </script>
 
 <template>
-  <a class="skip-link" href="#main-content" @click.prevent="mainContent?.focus()">跳到主要内容</a>
-  <SiteHeader />
-  <main id="main-content" ref="mainContent" tabindex="-1">
-    <RouterView />
+  <a
+    class="skip-link"
+    href="#main-content"
+    :inert="journeyActive"
+    @click.prevent="mainContent?.focus()"
+  >
+    跳到主要内容
+  </a>
+  <SiteHeader v-if="showHeader" :inert="journeyActive" />
+  <main id="main-content" ref="mainContent" tabindex="-1" :inert="journeyActive">
+    <RouterView v-slot="{ Component, route: current }">
+      <Transition name="page-soft" mode="out-in" :css="!journeyActive">
+        <component :is="Component" :key="current.path" />
+      </Transition>
+    </RouterView>
   </main>
+  <p v-if="journeyActive" class="visually-hidden" role="status">正在进入场景探索</p>
+  <SoundPanel />
+  <PageTransition ref="pageTransition" />
 </template>

@@ -18,15 +18,17 @@ D 从 A 阶段验收通过的版本接手，完成工作台控制、Pinia 场景
 | 场景     | `sceneId`       | `rainIntensity` | `windIntensity` | `lightIntensity` |
 | -------- | --------------- | --------------: | --------------: | ---------------: |
 | 午夜都市 | `midnight-city` |            0.65 |            0.25 |             0.35 |
-| 极地木屋 | `polar-cabin`   |               0 |             0.4 |             0.65 |
+| 极地木屋 | `arctic-cabin`  |               0 |             0.4 |             0.65 |
 | 静谧森林 | `quiet-forest`  |               0 |             0.2 |              0.6 |
 
 `rainIntensity` 控制雨强，`windIntensity` 控制风强，`lightIntensity` 控制光强。D 更新场景状态，B 和 C 后续分别消费对应的值来驱动画面和声音。
+
+选景页通过 `useSceneStore()` 提供 `currentSceneId`、`currentScene` 和 `currentTheme`。切换动画结束时写入当前场景，工作台直达链接也会同步这份状态。极地木屋的旧 ID `polar-cabin` 由 `normalizeSceneId()` 映射为 `arctic-cabin`，读取旧存档时可复用该函数。
 
 预设收藏使用 `soundscape:favorites:v1`，数据为场景 ID 列表。D 的作品需要保存名称、场景 ID 和当时的参数快照，选用单独的存储键。
 
 ## 接手前复验
 
-运行 `npm install`、`npm run dev`、`npm run lint` 和 `npm run build`。从首页进入探索，搜索「雨」，打开午夜都市预览并进入工作台。刷新工作台、尝试未知 ID、检查浏览器返回和手机端导航。收藏一个场景并刷新，确认收藏状态恢复。
+运行 `npm install`、`npm run dev`、`npm run lint` 和 `npm run build`。从首页进入探索，切换场景后通过「Enter this world」进入工作台。刷新工作台、尝试未知 ID、检查浏览器返回和手机端导航。收藏一个场景并刷新，确认收藏状态恢复。搜索和筛选位于顶部账户菜单的「场景列表」。
 
 D 本阶段可用占位预览验收。从午夜都市调高雨量，命名并保存作品，刷新后通过作品列表重新打开，参数应恢复到保存时的数值。通过后将参数接口交给 B。

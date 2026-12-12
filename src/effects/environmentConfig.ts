@@ -1,0 +1,212 @@
+export type Span = readonly [number, number]
+
+export function between(span: readonly number[]) {
+  return span[0] + Math.random() * (span[1] - span[0])
+}
+
+// Central tuning surface for every scene effect. The named multipliers map to the
+// production knobs (meteorCount, snowDensity, rainOpacity …) so the systems never
+// need a visible settings panel.
+export const environmentConfig = {
+  meteor: {
+    meteorCount: 1,
+    meteorBrightness: 1,
+    meteorTrailLength: 1,
+    meteorGlow: 1,
+    meteorTextReflectionStrength: 1,
+    poolSize: 12,
+    maxActiveMeteors: 4,
+    // Unified cinematic direction: top-left → bottom-right, degrees below horizontal.
+    mainDirection: 30,
+    directionVariation: 8,
+    primaryMeteorInterval: [5, 8] as Span,
+    secondaryMeteorInterval: [2.5, 4.5] as Span,
+    duoEvery: [10, 15] as Span,
+    primary: {
+      life: [1.6, 2.4] as Span,
+      tail: [150, 280] as Span,
+      width: [1.2, 1.8] as Span,
+      brightness: [0.85, 1] as Span,
+      guidedChance: 0.8,
+    },
+    secondary: {
+      life: [0.9, 1.4] as Span,
+      tail: [70, 140] as Span,
+      width: [0.6, 0.95] as Span,
+      brightness: [0.4, 0.62] as Span,
+    },
+    reflection: {
+      radius: [40, 100] as Span,
+      decay: [0.3, 0.6] as Span,
+      strength: 0.8,
+      maxGlints: 16,
+    },
+    sparks: {
+      chance: 0.3,
+      count: [3, 6] as Span,
+      life: [0.2, 0.45] as Span,
+      poolSize: 32,
+    },
+  },
+
+  snow: {
+    snowDensity: 1,
+    snowBrightness: 1,
+    snowSize: 1,
+    snowWindStrength: 1,
+    snowAccumulation: 1,
+    snowInteractionRadius: 1,
+    referenceArea: 1_296_000,
+    strata: [
+      {
+        count: 150,
+        size: [0.8, 1.8] as Span,
+        alpha: [0.35, 0.65] as Span,
+        fall: [20, 55] as Span,
+        drift: 7,
+        softness: 0,
+        collide: 0,
+        canvas: 'back' as const,
+      },
+      {
+        count: 120,
+        size: [1.8, 3.5] as Span,
+        alpha: [0.65, 0.95] as Span,
+        fall: [60, 120] as Span,
+        drift: 16,
+        softness: 0.45,
+        collide: 0.22,
+        canvas: 'back' as const,
+      },
+      {
+        count: 36,
+        size: [4, 9] as Span,
+        alpha: [0.45, 0.9] as Span,
+        fall: [110, 220] as Span,
+        drift: 26,
+        softness: 0.85,
+        collide: 0.3,
+        canvas: 'front' as const,
+      },
+    ],
+    gust: {
+      every: [4, 8] as Span,
+      duration: [1, 2] as Span,
+      strength: [60, 120] as Span,
+    },
+    sway: { heading: 18, amplitude: 26 },
+    pointer: { flakeRadius: 165, detachmentRadius: 88, shedGravity: 150 },
+    accumulation: {
+      cap: 190,
+      size: [1, 4] as Span,
+      life: [6, 14] as Span,
+      alpha: [0.55, 0.9] as Span,
+    },
+  },
+
+  rain: {
+    rainDensity: 1,
+    rainOpacity: 1,
+    rainLength: 1,
+    rainSpeed: 1,
+    rainSplashStrength: 1,
+    // Atmospheric mist replaces the old foreground glass droplets entirely.
+    streamMistOpacity: 0.18,
+    forestMistOpacity: 0.11,
+    hazeOpacity: 0.05,
+    mistDriftSpeed: 1,
+    mistRiseSpeed: 1,
+    mistBlur: 12,
+    waterRippleFrequency: 1,
+    strata: [
+      {
+        count: 150,
+        bounds: [120, 180] as Span,
+        length: [8, 16] as Span,
+        width: [0.5, 0.8] as Span,
+        alpha: [0.15, 0.3] as Span,
+        speed: [350, 550] as Span,
+        collide: 0,
+        canvas: 'back' as const,
+      },
+      {
+        count: 130,
+        bounds: [100, 160] as Span,
+        length: [18, 36] as Span,
+        width: [0.8, 1.3] as Span,
+        alpha: [0.3, 0.55] as Span,
+        speed: [550, 850] as Span,
+        collide: 0.3,
+        canvas: 'back' as const,
+      },
+      {
+        count: 40,
+        bounds: [30, 60] as Span,
+        length: [35, 70] as Span,
+        width: [1.2, 2] as Span,
+        alpha: [0.45, 0.75] as Span,
+        speed: [850, 1300] as Span,
+        collide: 0.45,
+        canvas: 'front' as const,
+      },
+    ],
+    tints: ['232,245,255', '220,239,239', '229,245,234', '255,255,255'] as const,
+    slant: [8, 18] as Span,
+    splash: {
+      drops: [2, 4] as Span,
+      life: [0.18, 0.35] as Span,
+      poolSize: 60,
+      gravity: 260,
+    },
+    wetGlint: {
+      chance: 0.2,
+      radius: [14, 26] as Span,
+      life: [0.6, 1] as Span,
+      strength: 0.22,
+      capacity: 8,
+    },
+    mist: {
+      beamBoost: 0.6,
+      stream: {
+        width: [0.34, 0.55] as Span,
+        aspect: 0.42,
+        driftAmp: [24, 44] as Span,
+        driftPeriod: [16, 26] as Span,
+        riseAmp: [8, 16] as Span,
+        risePeriod: [20, 30] as Span,
+        breathe: [15, 24] as Span,
+      },
+      forest: {
+        width: [0.4, 0.62] as Span,
+        aspect: 0.4,
+        driftAmp: [36, 64] as Span,
+        driftPeriod: [18, 30] as Span,
+        riseAmp: [3, 7] as Span,
+        risePeriod: [22, 30] as Span,
+        breathe: [17, 28] as Span,
+      },
+      haze: {
+        width: [0.6, 0.85] as Span,
+        aspect: 0.46,
+        driftAmp: [30, 50] as Span,
+        driftPeriod: [22, 32] as Span,
+        riseAmp: [2, 5] as Span,
+        risePeriod: [24, 32] as Span,
+        breathe: [20, 30] as Span,
+      },
+    },
+    stream: {
+      rate: [3.5, 6.5] as Span,
+      life: [0.6, 1.4] as Span,
+      capacity: 36,
+      // Normalised against the cover bitmap, then mapped through object-fit: cover.
+      regions: [
+        { u: 0.575, v: 0.468, ru: 0.085, rv: 0.05, weight: 2 },
+        { u: 0.31, v: 0.6, ru: 0.1, rv: 0.05, weight: 1 },
+        { u: 0.185, v: 0.68, ru: 0.115, rv: 0.08, weight: 4 },
+        { u: 0.085, v: 0.84, ru: 0.09, rv: 0.07, weight: 3 },
+      ],
+      aspect: 0.36,
+    },
+  },
+}

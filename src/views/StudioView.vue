@@ -1,12 +1,22 @@
 <script setup lang="ts">
 import { ArrowLeft, AudioLines, CloudRain, Sun, Wind } from '@lucide/vue'
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { categoryLabels, getSceneById } from '../data/scenes'
+import { useSceneStore } from '../stores/scene'
 import StatusView from './StatusView.vue'
 
 const props = defineProps<{ id: string }>()
 const scene = computed(() => getSceneById(props.id))
+const sceneStore = useSceneStore()
+
+watch(
+  scene,
+  (selected) => {
+    if (selected) sceneStore.selectScene(selected.id)
+  },
+  { immediate: true },
+)
 </script>
 
 <template>
