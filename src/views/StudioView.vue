@@ -2,6 +2,7 @@
 import { ArrowLeft, AudioLines, CloudRain, Sun, Wind } from '@lucide/vue'
 import { computed, watch } from 'vue'
 import { RouterLink } from 'vue-router'
+import SceneCanvas from '../components/studio/SceneCanvas.vue'
 import { categoryLabels, getSceneById } from '../data/scenes'
 import { useSceneStore } from '../stores/scene'
 import StatusView from './StatusView.vue'
@@ -21,11 +22,11 @@ watch(
 
 <template>
   <div v-if="scene" class="studio-page">
-    <img
+    <SceneCanvas
       class="studio-page__image"
-      :src="scene.cover"
-      :style="{ objectPosition: scene.coverPosition }"
-      alt=""
+      :scene-id="scene.id"
+      :cover="scene.cover"
+      :settings="scene.defaultSettings"
     />
     <div class="studio-page__shade"></div>
     <div class="studio-page__inner container">
