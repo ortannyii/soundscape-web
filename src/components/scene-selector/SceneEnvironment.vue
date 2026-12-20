@@ -19,7 +19,7 @@ onMounted(() => {
   const backCanvas = back.value
   const frontCanvas = front.value
   const slide = backCanvas?.parentElement
-  const selector = slide?.closest<HTMLElement>('.scene-selector')
+  const selector = slide?.closest<HTMLElement>('.scene-selector, [data-focus-stage]')
   const backContext = backCanvas?.getContext('2d')
   const frontContext = frontCanvas?.getContext('2d')
   if (!backCanvas || !frontCanvas || !slide || !selector || !backContext || !frontContext) return

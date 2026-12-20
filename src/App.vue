@@ -6,11 +6,13 @@ import SiteHeader from './components/SiteHeader.vue'
 import SoundPanel from './components/SoundPanel.vue'
 import { useAudioStore } from './stores/audio'
 import { useSceneStore } from './stores/scene'
+import { useFocusStore } from './stores/focus'
 import { pageJourneyKey, type PageJourneyFrame } from './engines/pageJourney'
 
 const route = useRoute()
 const audioStore = useAudioStore()
 const sceneStore = useSceneStore()
+useFocusStore()
 audioStore.initialize()
 const audioPageId = computed(() => {
   if (route.name === 'home') return 'home'
@@ -40,7 +42,11 @@ const journeyFrame: Readonly<PageJourneyFrame> = {
 const journeyActive = computed(() => pageTransition.value?.active ?? false)
 const showHeader = computed(
   () =>
-    route.name !== 'explore' || route.query.view === 'library' || route.query.view === 'favorites',
+    route.name !== 'focus' &&
+    route.name !== 'analytics' &&
+    (route.name !== 'explore' ||
+      route.query.view === 'library' ||
+      route.query.view === 'favorites'),
 )
 
 provide(pageJourneyKey, {

@@ -4,11 +4,13 @@ import { computed, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { categoryLabels, getSceneById } from '../data/scenes'
 import { useSceneStore } from '../stores/scene'
+import { useFocusStore } from '../stores/focus'
 import StatusView from './StatusView.vue'
 
 const props = defineProps<{ id: string }>()
 const scene = computed(() => getSceneById(props.id))
 const sceneStore = useSceneStore()
+const focus = useFocusStore()
 
 watch(
   scene,
@@ -37,6 +39,20 @@ watch(
           <p class="studio-page__category">{{ categoryLabels[scene.category] }} · 创作工作台</p>
           <h1>{{ scene.title }}</h1>
           <p class="studio-page__description">{{ scene.description }}</p>
+          <RouterLink
+            class="primary-button studio-focus"
+            :to="{ name: 'focus' }"
+            @click="
+              focus.prepare({
+                sceneId: scene.id,
+                minutes: focus.minutes,
+                goal: focus.goal,
+                pomodoro: focus.cycle,
+              })
+            "
+          >
+            {{ focus.timer ? '返回专注 · ' + focus.scene.title : '进入专注' }}
+          </RouterLink>
         </div>
         <section class="studio-settings" aria-labelledby="defaults-title">
           <h2 id="defaults-title"><AudioLines :size="18" aria-hidden="true" /> 场景初始值</h2>
@@ -61,3 +77,8 @@ watch(
   </div>
   <StatusView v-else title="场景未找到" message="此场景可能已移除，请重新选择一个场景。" />
 </template>
+<style scoped>
+.studio-focus {
+  margin-top: 24px;
+}
+</style>

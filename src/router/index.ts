@@ -31,15 +31,13 @@ const router = createRouter({
     {
       path: '/focus',
       name: 'focus',
-      component: () => import('../views/StatusView.vue'),
-      props: { title: '专注模式', message: '专注计时将在专注模块接入后开放。' },
+      component: () => import('../views/FocusView.vue'),
       meta: { title: '专注模式' },
     },
     {
       path: '/analytics',
       name: 'analytics',
-      component: () => import('../views/StatusView.vue'),
-      props: { title: '专注统计', message: '专注统计会在专注记录功能接入后开放。' },
+      component: () => import('../views/AnalyticsView.vue'),
       meta: { title: '专注统计' },
     },
     {

@@ -1,0 +1,87 @@
+:where(.focus-page, .focus-stats) button {
+  border: 0;
+  color: inherit;
+  padding: 0;
+  background: none;
+}
+:where(.focus-page, .focus-stats) :is(button, a) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  transition:
+    opacity 0.2s,
+    background-color 0.2s;
+}
+:where(.focus-page, .focus-stats) :is(button:enabled, a):hover {
+  opacity: 0.84;
+}
+:where(.focus-page, .focus-stats) :focus-visible {
+  outline-color: var(--tint);
+}
+.focus-top,
+.focus-top nav {
+  display: flex;
+  align-items: center;
+  gap: clamp(18px, 2.8vw, 42px);
+}
+.focus-top {
+  justify-content: space-between;
+  min-height: clamp(76px, 10vh, 100px);
+  font-size: 14px;
+}
+.focus-top .wordmark {
+  font-size: clamp(25px, 2.65vw, 38px);
+  letter-spacing: -0.03em;
+  gap: 10px;
+}
+.focus-top nav button {
+  min-width: 44px;
+}
+:is(.focus-page, .focus-stats) .action {
+  background: color-mix(in srgb, var(--tint) 86%, white);
+  color: #101814;
+  min-height: 48px;
+  border-radius: 6px;
+  padding: 0 30px;
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: 0.07em;
+  gap: 10px;
+}
+@media (max-width: 740px) {
+  .focus-top {
+    min-height: 66px;
+  }
+  .focus-top nav {
+    gap: 0;
+  }
+  .focus-top nav a {
+    min-width: 44px;
+  }
+  .focus-page .focus-top nav span {
+    display: none;
+  }
+  :is(.focus-page, .focus-stats) .action {
+    min-height: 44px;
+    font-size: 14px;
+    padding: 0 16px;
+    gap: 6px;
+    letter-spacing: 0;
+  }
+}
+@media (max-width: 380px) {
+  .focus-top .wordmark svg {
+    display: none;
+  }
+  :is(.focus-page, .focus-stats) .action {
+    font-size: 13px;
+    padding: 0 10px;
+  }
+}
+@media (max-height: 460px) {
+  .focus-top {
+    min-height: 54px;
+  }
+}

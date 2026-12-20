@@ -1,5 +1,14 @@
 <script setup lang="ts">
-import { AudioLines, Bookmark, LayoutGrid, UserRound, Volume2, VolumeX } from '@lucide/vue'
+import {
+  AudioLines,
+  Bookmark,
+  LayoutGrid,
+  UserRound,
+  Volume2,
+  VolumeX,
+  Timer,
+  ChartColumn,
+} from '@lucide/vue'
 import { ref } from 'vue'
 import { RouterLink } from 'vue-router'
 
@@ -66,6 +75,12 @@ defineExpose({ closeMenu })
           <RouterLink :to="{ name: 'collection' }" @click="closeMenu">
             <UserRound :size="17" aria-hidden="true" /> 我的声境
           </RouterLink>
+          <RouterLink :to="{ name: 'focus' }" @click="closeMenu"
+            ><Timer :size="17" aria-hidden="true" />专注模式</RouterLink
+          >
+          <RouterLink :to="{ name: 'analytics' }" @click="closeMenu"
+            ><ChartColumn :size="17" aria-hidden="true" />专注统计</RouterLink
+          >
         </nav>
       </details>
     </div>
