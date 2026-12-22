@@ -54,6 +54,15 @@ npm run build
 3. 从顶部账户菜单打开场景列表，体验搜索、筛选、排序、空结果和收藏，刷新后确认收藏保留。
 4. 在手机上展开场景详情，确认 CTA 和横向滑动可用。开启减少动态效果后复验选景，再运行构建检查。
 
+## B 模块说明与验收
+
+工作台 `/studio/:id` 的三个场景用 Canvas 2D 实时绘制，读取降雨、风力和光照三个参数。画布组件是 `src/components/studio/SceneCanvas.vue`，三个场景的绘制代码在 `src/effects/studio/`。参数对应的画面、接入方式和交接说明见 [B 模块：场景画面](docs/studio-scenes.md)。
+
+1. 依次打开 `/studio/midnight-city`、`/studio/arctic-cabin` 和 `/studio/quiet-forest`，确认雨、雪、落叶和光影在动。
+2. 缩放窗口、切到其他标签页再返回，画面保持完整并继续播放。
+3. 系统开启减少动态效果后重新打开，画面静止。
+4. 运行 `node --test tests/scenes.test.mjs`。
+
 ## 小组分工
 
 | 顺序 | 工作                                             |
