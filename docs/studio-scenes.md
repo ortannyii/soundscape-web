@@ -1,6 +1,6 @@
 # B 模块：场景画面
 
-工作台 `/studio/:id` 的背景由静态封面换成实时画面，三个场景都由 `SceneSettings` 的三个参数驱动。当前工作台还没有调节控件，所以画面按 `defaultSettings` 显示。
+工作台 `/studio/:id` 的背景由静态封面换成实时画面，三个场景都由 `SceneSettings` 的三个参数驱动。右下角的玻璃珠显示雨、风、光的数值。当前工作台还没有调节控件，所以画面和玻璃珠都按 `defaultSettings` 显示。
 
 ## 参数与画面
 
@@ -14,13 +14,38 @@
 
 ```vue
 <SceneCanvas :scene-id="scene.id" :cover="scene.cover" :settings="settings" />
+<SettingPearls :settings="settings" />
 ```
 
-工作台接入控件后，把 `src/views/StudioView.vue` 中的 `scene.defaultSettings` 换成当前设置即可。`settings` 随时可以改，画面会平滑跟上。打开已保存的作品时，画面直接从保存的参数开始。
+工作台接入控件后，把 `src/views/StudioView.vue` 中的两处 `scene.defaultSettings` 换成当前设置即可。`settings` 随时可以改，画面和玻璃珠会平滑跟上。打开已保存的作品时，画面直接从保存的参数开始。数值为 0 的参数不显示玻璃珠。
+
+工作台的新控件放在 `studio-page__content` 里，E 的“进入专注”按钮可以放在 `SettingPearls` 旁边。
 
 其他页面需要显示同一个作品时，也可以使用 `SceneCanvas`，把作品保存的参数传给 `settings`。
 
 `SceneCanvas` 负责加载封面、适配尺寸、在页面隐藏和转场时暂停。封面加载完成前、场景 ID 未知或浏览器无法绘制时，显示静态封面。系统开启减少动态效果后画面静止，调节参数仍会更新画面。
+
+## 场景标题
+
+探索页和工作台的标题由光按笔顺一笔一画写出来。切换场景时，旧标题散成光尘，一部分光尘聚成写下一个标题的笔。写完后留下一点光，它会沿笔画游走，也会跟随指针。
+
+- `SceneTitle.vue` 负责排版，中英文组成一个整体，字号由外层的 `font-size` 决定。它只是装饰，页面需要另外写标题标签。
+- `titleStage.ts` 负责光和光尘，每个页面创建一个，用法见 `StudioView.vue`。没有它时，`SceneTitle` 显示为普通文字。
+- 系统开启减少动态效果后，标题直接显示。
+
+新增场景时，在 `tools/build_title_type.py` 的 `ORDER` 和 `WORDS` 中补上笔顺和英文，用到新字母时再补 `LETTERS`，然后运行脚本。标题的排版写在 `layouts.ts`，颜色写在 `palettes.ts`。缺少笔画数据的标题显示为普通文字，不影响使用。
+
+## 字体
+
+标题、导航、按钮和场景名统一使用 `base.css` 中的 `--font-display`，中文是 Noto Serif SC，英文是 Cormorant Garamond，字重 500。较长的说明文字沿用无衬线字体。
+
+新页面可以直接写中文。`noto-serif-sc-500.woff2` 只包含代码中已有的汉字，其他常用字在 `noto-serif-sc-500-more.woff2`（624 KB），页面用到时浏览器才会下载。最终构建前重新生成一次，新增的字会并入小文件：
+
+```sh
+python tools/build_title_type.py NotoSerifSC-VF.ttf CormorantGaramond.ttf CormorantGaramond-Italic.ttf
+```
+
+三个原始字体不在仓库里，来源和需要的 Python 包写在脚本开头。
 
 ## 交给 C
 
@@ -30,24 +55,28 @@
 
 ## 代码位置
 
-| 文件                                    | 内容                                       |
-| --------------------------------------- | ------------------------------------------ |
-| `src/components/studio/SceneCanvas.vue` | 画布组件，输入场景、封面和参数             |
-| `src/effects/studio/cityRain.ts`        | 午夜都市                                   |
-| `src/effects/studio/cabinSnow.ts`       | 极地木屋                                   |
-| `src/effects/studio/quietForest.ts`     | 静谧森林                                   |
-| `src/effects/studio/rainfall.ts`        | 都市和森林共用的雨丝                       |
-| `src/effects/studio/atmosphere.ts`      | 参数缓动、粒子位置和画布工具，三个场景共用 |
+| 文件                                      | 内容                                                        |
+| ----------------------------------------- | ----------------------------------------------------------- |
+| `src/components/studio/SceneCanvas.vue`   | 画布组件，输入场景、封面和参数                              |
+| `src/effects/studio/cityRain.ts`          | 午夜都市                                                    |
+| `src/effects/studio/cabinSnow.ts`         | 极地木屋                                                    |
+| `src/effects/studio/quietForest.ts`       | 静谧森林                                                    |
+| `src/effects/studio/rainfall.ts`          | 都市和森林共用的雨丝                                        |
+| `src/effects/studio/atmosphere.ts`        | 参数缓动、粒子位置和画布工具，三个场景共用                  |
+| `src/components/studio/SettingPearls.vue` | 显示参数的玻璃珠，绘制代码在 `src/effects/studio/pearls.ts` |
+| `src/components/SceneTitle.vue`           | 场景标题的排版                                              |
+| `src/effects/title/`                      | 标题的笔画、光尘、排版和颜色                                |
+| `src/data/titleGlyphs.ts`                 | 标题的笔画数据，由 `tools/build_title_type.py` 生成         |
 
 粒子的位置由累计的移动距离得出，没有使用“速度 × 时间”。后者在拖动滑块时会用新速度重算整段过去，雨雪会整片跳位。
 
 ## 复验
 
 ```sh
-node --test tests/scenes.test.mjs
+node --test
 npm run lint
 npm run build
 npm run dev
 ```
 
-依次打开 `/studio/midnight-city`、`/studio/arctic-cabin` 和 `/studio/quiet-forest`，确认画面在动。测试需要 Node.js 24。
+依次打开 `/studio/midnight-city`、`/studio/arctic-cabin` 和 `/studio/quiet-forest`，确认画面在动。再打开 `/explore` 切换场景，确认标题散开后重新写出。测试需要 Node.js 24。

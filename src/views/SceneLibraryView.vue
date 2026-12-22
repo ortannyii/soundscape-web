@@ -52,11 +52,6 @@ watch(favoritesOnly, () => {
   <div class="explore-page container">
     <section class="explore-heading">
       <h1>{{ favoritesOnly ? '我的收藏' : '场景列表' }}</h1>
-      <p>
-        {{
-          favoritesOnly ? '再次回到喜欢的声境。' : '从城市夜雨到林间溪流，找一处适合当下的声境。'
-        }}
-      </p>
       <RouterLink :to="{ name: 'explore' }" class="text-link">
         返回沉浸选景 <ArrowRight :size="16" aria-hidden="true" />
       </RouterLink>
@@ -93,7 +88,7 @@ watch(favoritesOnly, () => {
       </label>
     </div>
 
-    <p class="explore-count" aria-live="polite">{{ visibleScenes.length }} 个场景</p>
+    <p class="visually-hidden" aria-live="polite">{{ visibleScenes.length }} 个场景</p>
 
     <section v-if="visibleScenes.length" class="scene-grid" aria-labelledby="scene-list-title">
       <h2 id="scene-list-title" class="visually-hidden">场景列表</h2>

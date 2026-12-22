@@ -367,6 +367,12 @@ export function createSnowfallSystem(title: HTMLElement | null): AtmosphereSyste
       }
     }
 
+    // When the title breaks up, the snow that lay on it comes down.
+    if (mask && !mask.solid && piles.length) {
+      for (const pile of piles) spawnShed(pile, between([-46, 46]), between([-34, 18]))
+      piles.length = 0
+    }
+
     for (let index = piles.length - 1; index >= 0; index--) {
       const pile = piles[index]
       pile.age += dt

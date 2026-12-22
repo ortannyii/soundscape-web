@@ -100,10 +100,10 @@ function drawExplore(timeline: gsap.core.Timeline, section: HTMLElement) {
   const background = section.querySelector('[data-scene-depth="background"]')
   const far = section.querySelector('[data-scene-depth="far"]')
   const subject = section.querySelector('[data-scene-depth="midground"]')
-  const title = section.querySelector('.selector-scene-title')
   const navbar = section.querySelector('.selector-header')
-  const info = section.querySelector('.selector-footer__info')
-  const controls = section.querySelectorAll('.selector-arrows, .selector-progress')
+  const controls = section.querySelectorAll(
+    '.selector-arrows, .selector-pearls, .selector-bookmark',
+  )
   const enter = section.querySelector('.selector-enter')
 
   if (background) {
@@ -116,15 +116,7 @@ function drawExplore(timeline: gsap.core.Timeline, section: HTMLElement) {
   }
   if (far) timeline.from(far, { opacity: 0, y: -9, duration: 0.32 }, at)
   if (subject) timeline.from(subject, { opacity: 0, scale: 1.05, duration: 0.4 }, at + 0.03)
-  if (title) {
-    timeline.from(
-      title,
-      { opacity: 0, scale: 0.92, y: 13, duration: 0.4, ease: 'power2.out' },
-      at + 0.07,
-    )
-  }
   if (navbar) timeline.from(navbar, { opacity: 0, y: -13, duration: 0.32 }, at + 0.15)
-  if (info) timeline.from(info, { opacity: 0, y: 16, duration: 0.3 }, at + 0.18)
   if (controls.length) timeline.from(controls, { opacity: 0, y: 9, duration: 0.28 }, at + 0.22)
   if (enter) timeline.from(enter, { opacity: 0, y: 13, duration: 0.28 }, at + 0.26)
 }

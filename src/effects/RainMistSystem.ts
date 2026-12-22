@@ -184,6 +184,35 @@ function makeFogSprite(red: number, green: number, blue: number, seed: number) {
   return surface
 }
 
+type FogLook = readonly [red: number, green: number, blue: number, seed: number]
+const fogLooks: Record<'stream' | 'forest' | 'haze', readonly FogLook[]> = {
+  stream: [
+    [228, 240, 234, 731],
+    [236, 245, 240, 1277],
+  ],
+  forest: [
+    [214, 231, 220, 2131],
+    [210, 227, 227, 2749],
+  ],
+  haze: [[206, 218, 213, 3181]],
+}
+const fogSprites = new Map<FogLook, HTMLCanvasElement>()
+
+function fogSprite(look: FogLook) {
+  const sprite = fogSprites.get(look) ?? makeFogSprite(...look)
+  fogSprites.set(look, sprite)
+  return sprite
+}
+
+/** Draws one of the fog sprites ahead of time. Returns false once all of them are there. */
+export function prepareFog(): boolean {
+  const missing = Object.values(fogLooks)
+    .flat()
+    .find((look) => !fogSprites.has(look))
+  if (missing) fogSprite(missing)
+  return missing !== undefined
+}
+
 export function createRainMistSystem(title: HTMLElement | null): AtmosphereSystem {
   const beam = makeTexture(52, 137, 237, 229, 173, (x, y) => {
     const spread = 0.07 + y * 0.34
@@ -246,33 +275,22 @@ export function createRainMistSystem(title: HTMLElement | null): AtmosphereSyste
     }))
   }
 
-  const fogSprites = {
-    stream: [
-      makeFogSprite(228, 240, 234, 731),
-      makeFogSprite(236, 245, 240, 1277),
-    ],
-    forest: [
-      makeFogSprite(214, 231, 220, 2131),
-      makeFogSprite(210, 227, 227, 2749),
-    ],
-    haze: [makeFogSprite(206, 218, 213, 3181)],
-  }
   const streamPuffs = buildPuffs(
     config.mist.stream,
     streamSpots,
-    fogSprites.stream,
+    fogLooks.stream.map(fogSprite),
     config.streamMistOpacity,
   )
   const forestPuffs = buildPuffs(
     config.mist.forest,
     forestSpots,
-    fogSprites.forest,
+    fogLooks.forest.map(fogSprite),
     config.forestMistOpacity,
   )
   const hazePuffs = buildPuffs(
     config.mist.haze,
     hazeSpots,
-    fogSprites.haze,
+    fogLooks.haze.map(fogSprite),
     config.hazeOpacity,
   )
 
@@ -506,6 +524,8 @@ export function createRainMistSystem(title: HTMLElement | null): AtmosphereSyste
   ) {
     const { time, dt } = frame
     const gust = Math.sin(time * 0.23) * 14 + 30
+    const { a, d, e, f } = drawing.getTransform()
+    drawing.save()
     for (const drop of drops) {
       drop.prevX = drop.x
       drop.prevY = drop.y
@@ -556,13 +576,15 @@ export function createRainMistSystem(title: HTMLElement | null): AtmosphereSyste
       if (drop.y > height + drop.length + 8 || drop.x < -90 || drop.x > width + 90)
         resetDrop(drop, layer, false)
 
-      drawing.save()
+      // Moves and turns the drop in one step, because there are hundreds of them.
+      const speed = Math.hypot(horizontal, drop.speed)
+      const cos = drop.speed / speed
+      const sin = -horizontal / speed
       drawing.globalAlpha = drop.alpha
-      drawing.translate(drop.x, drop.y)
-      drawing.rotate(-Math.atan2(horizontal, drop.speed))
+      drawing.setTransform(a * cos, d * sin, -a * sin, d * cos, a * drop.x + e, d * drop.y + f)
       drawing.drawImage(streaks[drop.tint], -drop.width / 2, -drop.length, drop.width, drop.length)
-      drawing.restore()
     }
+    drawing.restore()
   }
 
   function drawSplashes(front: CanvasRenderingContext2D, dt: number) {

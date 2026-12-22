@@ -49,19 +49,22 @@ npm run build
 
 ## A 阶段验收
 
-1. 从首页进入探索，依次切换三个场景，检查双向雾化、编号和主题色。切换中重复点击只会完成当前切换。
+1. 从首页进入探索，依次切换三个场景，检查双向雾化、标题和主题色。切换中重复点击只会完成当前切换。
 2. 用键盘或触屏切换，然后进入当前场景工作台并刷新。极地木屋的路径是 `/studio/arctic-cabin`，旧链接 `/studio/polar-cabin` 仍可打开相同场景。
 3. 从顶部账户菜单打开场景列表，体验搜索、筛选、排序、空结果和收藏，刷新后确认收藏保留。
-4. 在手机上展开场景详情，确认 CTA 和横向滑动可用。开启减少动态效果后复验选景，再运行构建检查。
+4. 在手机上确认「走进去」和横向滑动可用。开启减少动态效果后复验选景，再运行构建检查。
 
 ## B 模块说明与验收
 
 工作台 `/studio/:id` 的三个场景用 Canvas 2D 实时绘制，读取降雨、风力和光照三个参数。画布组件是 `src/components/studio/SceneCanvas.vue`，三个场景的绘制代码在 `src/effects/studio/`。参数对应的画面、接入方式和交接说明见 [B 模块：场景画面](docs/studio-scenes.md)。
 
+探索页和工作台的场景标题由光按笔顺写出，切换场景时散成光尘，再写出下一个标题。代码在 `src/effects/title/`。
+
 1. 依次打开 `/studio/midnight-city`、`/studio/arctic-cabin` 和 `/studio/quiet-forest`，确认雨、雪、落叶和光影在动。
 2. 缩放窗口、切到其他标签页再返回，画面保持完整并继续播放。
 3. 系统开启减少动态效果后重新打开，画面静止。
-4. 运行 `node --test tests/scenes.test.mjs`。
+4. 在 `/explore` 切换三个场景，移动指针，确认标题写完后仍有一点光跟随。点击「走进去」，确认进入对应的工作台。
+5. 运行 `node --test`。
 
 ## 小组分工
 
@@ -77,7 +80,7 @@ npm run build
 
 ## 素材来源
 
-三张场景封面由 OpenAI ImageGen 生成，位于 `public/assets/`。[封面素材记录](docs/scene-assets.md)包含文件名和生成提示词。界面图标使用 Lucide。产品范围和分工依据《SoundScape 项目初步策划书 V0.1》。
+三张场景封面由 OpenAI ImageGen 生成，位于 `public/assets/`。[封面素材记录](docs/scene-assets.md)包含文件名和生成提示词。界面图标使用 Lucide。中文字体为 Noto Serif SC，英文字体为 Cormorant Garamond 和 Inter，均采用 SIL OFL 1.1 许可。产品范围和分工依据《SoundScape 项目初步策划书 V0.1》。
 
 - 首页和午夜都市使用 Eugenio Mininni 的《Opalescent》和《Red Lights Adhafera》。午夜都市从原曲第 27 秒淡入。 [Mixkit 曲库](https://mixkit.co/free-stock-music/ambient/)
 - 极地木屋使用 inchadney 的 CC0 立体声壁炉实录，采用 AmbientSounds 编辑的循环片段，转码为本地 AAC。 [原始录音](https://freesound.org/people/inchadney/sounds/132534/) · [循环片段及来源记录](https://github.com/Muges/ambientsounds#sounds)

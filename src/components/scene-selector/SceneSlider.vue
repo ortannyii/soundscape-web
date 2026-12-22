@@ -1,7 +1,10 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { getSceneById, scenes } from '../../data/scenes'
+import { prepareFog } from '../../effects/RainMistSystem'
+import { createTitleStage, titleStageKey } from '../../effects/title/titleStage'
+import { pageJourneyKey } from '../../engines/pageJourney'
 import { createSceneTransition, prepareSceneDefocus } from '../../engines/SceneTransition'
 import { useAudioStore } from '../../stores/audio'
 import { useFavoritesStore } from '../../stores/favorites'
@@ -17,17 +20,24 @@ const store = useSceneStore()
 const favorites = useFavoritesStore()
 const audioStore = useAudioStore()
 const header = ref<InstanceType<typeof SceneSelectorHeader> | null>(null)
+const root = ref<HTMLElement | null>(null)
 const stage = ref<HTMLDivElement | null>(null)
 const mist = ref<HTMLDivElement | null>(null)
-const expanded = ref(false)
+const light = ref<HTMLCanvasElement | null>(null)
+const journey = inject(pageJourneyKey, null)
+const titles = createTitleStage()
+provide(titleStageKey, titles)
 const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
 const reducedMotion = ref(motionQuery.matches)
 const progress = ref(0)
+/** Walking into the scene, on the way to the studio. */
+const entering = ref(false)
 const readTransitionProgress = () => progress.value
 const loadedCovers = new Map<string, Promise<void>>()
 let transition: ReturnType<typeof createSceneTransition> | undefined
 let swipe: { id: number; x: number; y: number } | undefined
 let active = false
+let quietTimer = 0
 
 const currentIndex = computed(() => scenes.findIndex((scene) => scene.id === store.currentSceneId))
 const pendingScene = computed(() =>
@@ -78,6 +88,7 @@ async function select(index: number, direction: SceneDirection) {
   await nextTick()
 
   if (!active || store.pendingSceneId !== scene.id) return
+  titles.change(scene.id, direction)
   const outgoing = stage.value?.querySelector<HTMLElement>('.selector-slide--current')
   const incoming = stage.value?.querySelector<HTMLElement>(`[data-scene-slide="${scene.id}"]`)
 
@@ -108,6 +119,14 @@ function step(direction: SceneDirection) {
 function choose(index: number) {
   const distance = (index - currentIndex.value + scenes.length) % scenes.length
   if (distance) void select(index, distance <= scenes.length / 2 ? 1 : -1)
+}
+
+function toggleFavorite(event: MouseEvent) {
+  const id = store.currentSceneId
+  favorites.toggle(id)
+  if (!favorites.ids.includes(id) || !(event.currentTarget instanceof Element)) return
+  const { left, top, width, height } = event.currentTarget.getBoundingClientRect()
+  titles.celebrate(left + width / 2, top + height / 2)
 }
 
 function openSoundPanel() {
@@ -144,7 +163,6 @@ function handleKeydown(event: KeyboardEvent) {
   if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return
   if (event.key === 'Escape') {
     header.value?.closeMenu()
-    expanded.value = false
     return
   }
 
@@ -164,7 +182,9 @@ function handleKeydown(event: KeyboardEvent) {
     !store.isTransitioning
   ) {
     event.preventDefault()
-    void router.push(store.currentScene.route)
+    entering.value = true
+    const stay = () => (entering.value = false)
+    void router.push(store.currentScene.route).then((failure) => failure && stay(), stay)
   }
 }
 
@@ -177,6 +197,14 @@ function updateMotion() {
   }
 }
 
+// Whatever else picks a scene, its title has to be there.
+watch(
+  () => store.currentSceneId,
+  (id) => {
+    if (active && titles.current !== id) titles.show(id)
+  },
+)
+
 onMounted(() => {
   active = true
   const requested = new URLSearchParams(window.location.search).get('scene')
@@ -187,10 +215,23 @@ onMounted(() => {
   updateMotion()
   window.addEventListener('keydown', handleKeydown)
   for (const scene of scenes) void preload(scene)
+  // Once the first title is written there is time to draw the fog, which a scene change has not.
+  const prepare = () => {
+    if (prepareFog()) quietTimer = window.setTimeout(prepare, 90)
+  }
+  if (!reducedMotion.value) quietTimer = window.setTimeout(prepare, 4200)
+  if (root.value && light.value) {
+    titles.attach(root.value, light.value)
+    // Coming from the home page, the light is what is left of its button.
+    const { originX, originY } = journey?.frame ?? { originX: 0.5, originY: 0.5 }
+    titles.open(store.currentSceneId, journey?.active.value ? [originX, originY] : undefined)
+  }
 })
 
 onBeforeUnmount(() => {
   active = false
+  clearTimeout(quietTimer)
+  titles.dispose()
   transition?.kill()
   store.cancelTransition()
   audioStore.setPanelOpen(false)
@@ -201,11 +242,13 @@ onBeforeUnmount(() => {
 
 <template>
   <section
+    ref="root"
     class="scene-selector"
     aria-labelledby="selector-label"
     :style="theme"
     :data-current-scene="store.currentSceneId"
     :data-transitioning="store.isTransitioning"
+    :data-entering="entering"
     @pointerdown="startSwipe"
     @pointerup="finishSwipe"
     @pointercancel="cancelSwipe"
@@ -225,6 +268,7 @@ onBeforeUnmount(() => {
         :style="{ zIndex: slideZIndex(scene.id) }"
       />
       <div ref="mist" class="selector-dissolve-mist" aria-hidden="true"></div>
+      <canvas ref="light" class="selector-light" aria-hidden="true"></canvas>
     </div>
 
     <SceneSelectorHeader
@@ -240,13 +284,13 @@ onBeforeUnmount(() => {
       :scene="store.currentScene"
       :scenes="scenes"
       :current-index="currentIndex"
+      :next-index="pendingScene ? scenes.indexOf(pendingScene) : currentIndex"
       :favorite="favorites.ids.includes(store.currentSceneId)"
       :switching="store.isTransitioning"
-      :expanded="expanded"
       @step="step"
       @choose="choose"
-      @favorite="favorites.toggle(store.currentSceneId)"
-      @details="expanded = !expanded"
+      @favorite="toggleFavorite"
+      @enter="entering = $event"
     />
   </section>
 </template>

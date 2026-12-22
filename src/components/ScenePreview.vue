@@ -2,7 +2,6 @@
 import { ArrowUpRight, X } from '@lucide/vue'
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
-import { categoryLabels } from '../data/scenes'
 import type { ScenePreset } from '../types/scene'
 
 defineProps<{ scene: ScenePreset }>()
@@ -39,8 +38,10 @@ function closeFromBackdrop(event: MouseEvent) {
       </div>
       <div class="scene-preview__details">
         <div>
-          <p class="scene-preview__category">{{ categoryLabels[scene.category] }}</p>
-          <h2 id="preview-title">{{ scene.title }}</h2>
+          <div class="scene-preview__name">
+            <h2 id="preview-title">{{ scene.title }}</h2>
+            <p lang="en">{{ scene.englishTitle }}</p>
+          </div>
           <p class="scene-preview__description">{{ scene.description }}</p>
         </div>
         <RouterLink :to="{ name: 'studio', params: { id: scene.id } }" class="primary-button">

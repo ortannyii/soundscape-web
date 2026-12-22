@@ -1,10 +1,21 @@
+/* Common characters that the smaller file below lacks. Browsers look there first, and fetch this one
+   only for a page that needs it. */
+@font-face {
+  font-family: 'Noto Serif SC';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('/fonts/noto-serif-sc-500-more.woff2') format('woff2');
+  unicode-range: U+4e00-9fff;
+}
+
 @font-face {
   font-family: 'Noto Serif SC';
   font-style: normal;
   font-weight: 500;
   font-display: swap;
   src: url('/fonts/noto-serif-sc-500.woff2') format('woff2');
-  unicode-range: U+3002, U+4e16, U+4f60, U+521b, U+7531, U+754c, U+7684, U+9020, U+ff0c;
+  unicode-range: U+00b7, U+2014, U+2018-201d, U+2026, U+3000-303f, U+4e00-9fff, U+ff00-ffef;
 }
 
 @font-face {
@@ -13,7 +24,7 @@
   font-weight: 500;
   font-display: swap;
   src: url('/fonts/cormorant-garamond-500.woff2') format('woff2');
-  unicode-range: U+53, U+61, U+63-65, U+6e-70, U+75;
+  unicode-range: U+0020-007e, U+2013, U+2019;
 }
 
 @font-face {
@@ -22,7 +33,7 @@
   font-weight: 400;
   font-display: swap;
   src: url('/fonts/cormorant-garamond-italic-400.woff2') format('woff2');
-  unicode-range: U+20, U+2e, U+43, U+61, U+63-65, U+68, U+6c, U+6e-6f, U+72, U+74-75, U+77, U+79;
+  unicode-range: U+0020-007e, U+2013, U+2019;
 }
 
 @font-face {
@@ -50,12 +61,22 @@
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
+  /* Titles, names and navigation. Both languages come from this one pair of typefaces. */
+  --font-display: 'Cormorant Garamond', 'Noto Serif SC', 'Songti SC', STSong, serif;
   --text: #f4f0f9;
   --muted: #b7b0c4;
   --accent: #dac9ff;
   --accent-strong: #eadfff;
   --surface: #15141f;
   --border: #302b3d;
+  /* The space at both sides of the full-screen pages. */
+  --wide-gutter: clamp(28px, 4.5vw, 74px);
+}
+
+@media (max-width: 640px) {
+  :root {
+    --wide-gutter: 18px;
+  }
 }
 
 *,
@@ -143,8 +164,15 @@ main:focus {
 .site-header--overlay {
   position: absolute;
   inset: 0 0 auto;
-  border-color: transparent;
+  border: 0;
   background: linear-gradient(#0d081ba6, transparent);
+  animation: header-arrive 900ms ease both;
+}
+
+@keyframes header-arrive {
+  from {
+    opacity: 0;
+  }
 }
 
 .site-header__inner,
@@ -160,13 +188,19 @@ main:focus {
 }
 .wordmark {
   gap: 11px;
-  font-family: 'Cormorant Garamond', Baskerville, 'Iowan Old Style', Georgia, serif;
+  font-family: var(--font-display);
   font-size: 30px;
   font-weight: 500;
   letter-spacing: -0.025em;
 }
 
-.site-header--overlay .wordmark {
+/* The logo stays where it was on the explore page. */
+.site-header--studio .container,
+.studio-page__inner.container {
+  width: calc(100% - 2 * var(--wide-gutter));
+}
+
+.site-header--home .wordmark {
   color: #f5eff8;
   font-size: clamp(42px, 3.4vw, 48px);
   text-shadow: 0 2px 22px #130b1c;
@@ -185,8 +219,10 @@ main:focus {
 
 .site-nav {
   gap: 28px;
-  font-size: 13px;
-  font-weight: 570;
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
 }
 .site-nav__link {
   display: flex;
@@ -230,9 +266,9 @@ main:focus {
   min-height: 40px;
   gap: 7px;
   padding: 0 13px;
-  font-size: 12px;
-  font-weight: 570;
-  letter-spacing: 0.01em;
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 500;
   color: #cfc6dd;
   background: #e0cffb07;
   border: 1px solid #e0cffb26;
@@ -253,7 +289,6 @@ main:focus {
 .site-audio.is-sounding {
   color: #e6d0ff;
 }
-
 
 .hero,
 .studio-page {
@@ -400,8 +435,10 @@ main:focus {
   padding: 0 18px;
   border: 1px solid transparent;
   border-radius: 10px;
-  font-size: 14px;
-  font-weight: 700;
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
   white-space: nowrap;
   transition:
     background 160ms ease,
@@ -437,9 +474,10 @@ main:focus {
   margin-top: 40px;
   border-radius: 30px 30px 12px 12px;
   color: rgba(245, 239, 248, 0.9);
-  font-size: 14px;
+  font-family: var(--font-display);
+  font-size: 18px;
   font-weight: 500;
-  letter-spacing: 0.2em;
+  letter-spacing: 0.16em;
 }
 
 /* Breathing ambient light around the pearl; painted under the orb, never on it. */
@@ -460,7 +498,7 @@ main:focus {
 
 .hero__label {
   /* Offset the trailing tracking so the label stays optically centred. */
-  padding-left: 0.2em;
+  padding-left: 0.16em;
 }
 
 .hero__arrow {
@@ -473,7 +511,14 @@ main:focus {
   color: #261a30;
   background:
     radial-gradient(circle at 80% 94%, #ab90c496 0%, #ab90c400 52%),
-    radial-gradient(circle at 46% 30%, #fffdfe 0%, #f9f1fb 34%, #eee1f2 62%, #e0d3e9 84%, #d3c4e2 100%);
+    radial-gradient(
+      circle at 46% 30%,
+      #fffdfe 0%,
+      #f9f1fb 34%,
+      #eee1f2 62%,
+      #e0d3e9 84%,
+      #d3c4e2 100%
+    );
   box-shadow:
     inset 0 0 0 1px #ffffffd9,
     inset 3px 5px 12px -6px #ffffff,
@@ -586,8 +631,9 @@ main:focus {
   gap: 7px;
   min-height: 40px;
   color: #d9c9f6;
-  font-size: 13px;
-  font-weight: 600;
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 500;
 }
 
 .text-link:hover {
@@ -671,8 +717,9 @@ main:focus {
   background: #1a1429bb;
   border: 1px solid #fff5;
   border-radius: 6px;
-  font-size: 11px;
-  font-weight: 560;
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 500;
   backdrop-filter: blur(8px);
   pointer-events: none;
 }
@@ -716,19 +763,23 @@ main:focus {
   padding: 17px;
 }
 .scene-card__name {
+  display: flex;
   min-width: 0;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 11px;
+  font-family: var(--font-display);
 }
 .scene-card__name h3 {
-  font-size: 19px;
+  font-size: 23px;
   line-height: 1.35;
-  font-weight: 660;
-  letter-spacing: -0.035em;
+  font-weight: 500;
+  letter-spacing: 0.03em;
 }
 .scene-card__name p {
-  margin-top: 7px;
-  color: var(--muted);
-  font-size: 13px;
-  line-height: 1.6;
+  color: #cdbce9;
+  font-size: 19px;
+  font-style: italic;
 }
 
 .scene-card__enter {
@@ -779,19 +830,27 @@ main:focus {
   gap: 20px;
   padding: 24px;
 }
-.scene-preview__category {
-  font-size: 12px;
-  color: var(--accent);
+.scene-preview__name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 14px;
+  font-family: var(--font-display);
 }
 .scene-preview h2 {
-  margin-top: 5px;
-  font-size: 28px;
-  letter-spacing: -0.045em;
+  font-size: 31px;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+}
+.scene-preview__name p {
+  color: #cdbce9;
+  font-size: 25px;
+  font-style: italic;
 }
 .scene-preview__description {
   margin-top: 7px;
   color: var(--muted);
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1.65;
 }
 
@@ -803,22 +862,18 @@ main:focus {
   margin-bottom: 30px;
 }
 .explore-heading h1,
-.studio-page h1,
 .status-page h1 {
-  font-size: clamp(37px, 5vw, 65px);
-  font-weight: 670;
+  font-family: var(--font-display);
+  font-size: clamp(37px, 4.6vw, 60px);
+  font-weight: 500;
   line-height: 1.18;
-  letter-spacing: -0.06em;
-}
-.explore-heading p {
-  margin-top: 13px;
-  color: var(--muted);
-  line-height: 1.7;
+  letter-spacing: 0.04em;
 }
 .explore-toolbar {
   display: flex;
   align-items: center;
   gap: 14px;
+  margin-bottom: 26px;
 }
 
 .search-field,
@@ -888,6 +943,9 @@ main:focus {
 .sort-field select {
   appearance: none;
   cursor: pointer;
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 500;
 }
 .sort-field option {
   color: var(--text);
@@ -910,7 +968,9 @@ main:focus {
   background: transparent;
   border: 1px solid transparent;
   border-radius: 7px;
-  font-size: 13px;
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 500;
   white-space: nowrap;
 }
 .category-filters button:hover {
@@ -922,13 +982,6 @@ main:focus {
   background: #382b4d;
   border-color: #615172;
 }
-.explore-count {
-  min-height: 19px;
-  margin: 21px 0 13px;
-  color: #bbb0cd;
-  font-size: 13px;
-}
-
 .empty-state {
   display: grid;
   min-height: 255px;
@@ -947,7 +1000,9 @@ main:focus {
   color: var(--accent);
 }
 .empty-state h2 {
-  font-size: 20px;
+  font-family: var(--font-display);
+  font-size: 23px;
+  font-weight: 500;
 }
 .empty-state p,
 .status-page p {
@@ -959,87 +1014,49 @@ main:focus {
   margin-top: 6px;
 }
 
-.studio-page {
-  background: #211c33;
+.studio-page__image {
+  /* Arriving in the scene, after walking in from the explore page. */
+  animation: studio-arrive 2.4s cubic-bezier(0.16, 0.7, 0.2, 1) both;
 }
 .studio-page__shade {
   z-index: -1;
-  background: linear-gradient(0deg, #0b0916 0%, #100e1ac7 28%, #110c1a35 71%, #110c1a70 100%);
+  background:
+    linear-gradient(0deg, #07060ee0 0%, #08070f8c 17%, #08070f33 36%, transparent 58%),
+    linear-gradient(180deg, #07060e80, transparent 20%);
 }
 .studio-page__inner {
   display: flex;
-  min-height: calc(100svh - 77px);
+  min-height: 100svh;
   flex-direction: column;
-  padding: 30px 0 55px;
+  padding: 104px 0 max(48px, env(safe-area-inset-bottom));
 }
 .studio-page__back {
   align-self: start;
-  padding: 0 12px;
-  border: 1px solid #fff4;
-  border-radius: 8px;
-  background: #20182eb5;
-}
-.studio-page__back:hover {
-  background: #35294b;
 }
 .studio-page__content {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: flex-end;
-  gap: 28px;
+  gap: 40px 28px;
   margin-top: auto;
-  padding-top: 160px;
+  padding-top: 120px;
 }
-.studio-page__category {
-  padding-bottom: 7px;
-  color: #e6d2ff;
-  font-size: 14px;
+.studio-page__title {
+  font-size: clamp(56px, 6.4vw, 104px);
 }
-.studio-page__description {
-  margin-top: 12px;
-  color: #e8dff4;
-  line-height: 1.7;
-}
-
-.studio-settings {
-  width: min(100%, 310px);
-  padding: 17px 19px;
-  border: 1px solid #dac7fb50;
-  border-radius: 15px;
-  background: #1b142bd6;
-  backdrop-filter: blur(13px);
+.studio-page__light {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }
 
-.studio-settings h2,
-.studio-settings dt {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.studio-settings h2 {
-  margin-bottom: 12px;
-  font-size: 15px;
-}
-.studio-settings dl {
-  display: grid;
-  gap: 10px;
-}
-.studio-settings dl > div {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  color: #e2d5f3;
-  font-size: 13px;
-}
-.studio-settings dd {
-  font-variant-numeric: tabular-nums;
-}
-.studio-settings p {
-  margin-top: 14px;
-  padding-top: 12px;
-  color: #cbbbdd;
-  border-top: 1px solid #e1d2fb28;
-  font-size: 12px;
+@keyframes studio-arrive {
+  from {
+    transform: scale(1.14);
+  }
 }
 
 .status-page {
@@ -1072,6 +1089,55 @@ main:focus {
   opacity: 0;
   transform: translateY(-8px);
 }
+.studio-page.page-soft-enter-from {
+  transform: none;
+}
+
+/* Small worlds under glass: a lit rim, a highlight, and shade gathering at the bottom. */
+.glass-pearl {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border-radius: 50%;
+  isolation: isolate;
+}
+.glass-pearl::after {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background:
+    radial-gradient(ellipse 28% 15% at 36% 20%, #fffffff2, #ffffff70 45%, transparent),
+    radial-gradient(circle at 50% -8%, #ffffff66, transparent 42%),
+    radial-gradient(circle at 50% 42%, transparent 52%, #04070db8 100%);
+  box-shadow:
+    inset 0 0 0 1px #ffffff5c,
+    inset 0 -4px 9px -3px color-mix(in srgb, var(--pearl-accent) 60%, transparent);
+  content: '';
+}
+
+.glass-button {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 1px solid #f5eff83d;
+  border-radius: 50%;
+  background: #100e1a59;
+  color: #f3f3eedb;
+  place-items: center;
+  transition:
+    transform 460ms cubic-bezier(0.22, 1.4, 0.36, 1),
+    color 300ms ease,
+    border-color 300ms ease;
+}
+.glass-button:hover {
+  border-color: #f9f3ff80;
+  color: #fff;
+  transform: scale(1.08);
+}
+.glass-button:active {
+  transform: scale(0.9);
+}
 
 @media (max-width: 980px) {
   .container {
@@ -1084,10 +1150,10 @@ main:focus {
     padding: 13px;
   }
   .scene-card__name h3 {
-    font-size: 17px;
+    font-size: 20px;
   }
   .scene-card__name p {
-    font-size: 12px;
+    font-size: 17px;
   }
 }
 
@@ -1117,7 +1183,7 @@ main:focus {
   .hero__phrase[data-vortex-phrase='second'] {
     display: block;
   }
-  .site-header--overlay .wordmark {
+  .site-header--home .wordmark {
     font-size: clamp(30px, 6.4vw, 36px);
   }
   .hero__button {
@@ -1140,7 +1206,6 @@ main:focus {
   .search-field {
     width: 100%;
   }
-  .studio-page__inner,
   .status-page {
     min-height: calc(100svh - 66px);
   }
@@ -1189,14 +1254,14 @@ main:focus {
     gap: 2px;
   }
   .category-filters button {
-    padding-inline: clamp(6px, 2.2vw, 11px);
+    padding-inline: clamp(5px, 1.9vw, 11px);
   }
   .sort-field {
     gap: 5px;
     padding-inline: 8px;
   }
   .sort-field select {
-    font-size: 13px;
+    font-size: 15px;
   }
   .sort-field > svg:first-child {
     display: none;
@@ -1215,6 +1280,12 @@ main:focus {
   }
   .studio-page__inner {
     padding-bottom: 29px;
+  }
+}
+
+@media (max-width: 380px) {
+  .wordmark__icon {
+    display: none;
   }
 }
 

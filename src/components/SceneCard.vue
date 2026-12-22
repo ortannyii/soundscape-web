@@ -39,7 +39,7 @@ const isFavorite = computed(() => favorites.ids.includes(props.scene.id))
     <div class="scene-card__content">
       <div class="scene-card__name">
         <h3>{{ scene.title }}</h3>
-        <p>{{ scene.description }}</p>
+        <p lang="en">{{ scene.englishTitle }}</p>
       </div>
       <RouterLink
         :to="{ name: 'studio', params: { id: scene.id } }"

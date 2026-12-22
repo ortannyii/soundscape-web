@@ -32,15 +32,6 @@ const depthLayers = [
     settleAt: 1.12,
   },
   {
-    name: 'typography',
-    distance: 0.95,
-    scale: 1.04,
-    fade: 0,
-    leaveAt: 0.08,
-    enterAt: 0.61,
-    settleAt: 1.23,
-  },
-  {
     name: 'foreground',
     distance: 1.24,
     scale: 1.095,
