@@ -49,9 +49,4 @@ const router = createRouter({
   ],
 })
 
-router.afterEach((to) => {
-  const title = to.meta.title
-  document.title = typeof title === 'string' ? `${title} · SoundScape 声境` : 'SoundScape 声境'
-})
-
 export default router

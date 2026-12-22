@@ -10,6 +10,8 @@ import {
   restoreSnapshot,
   timeLeft,
   validMinutes,
+  validDailyGoal,
+  snapshotScene,
   localDay,
   type FocusPlan,
   type FocusRecord,
@@ -23,7 +25,7 @@ export const useFocusStore = defineStore('focus', () => {
   const state = ref(restoreSnapshot(null, known))
   const storageError = ref(false)
   const completed = ref<FocusRecord>()
-  const selectedWork = ref<Pick<FocusPlan, 'sceneId' | 'workName'>>()
+  const dailyGoal = computed(() => state.value.dailyGoal ?? 60)
   const now = ref(Date.now())
   const today = computed(() => localDay(now.value))
   const timer = computed(() => state.value.timer)
@@ -40,6 +42,14 @@ export const useFocusStore = defineStore('focus', () => {
     () =>
       getSceneById(timer.value?.sceneId ?? completed.value?.sceneId ?? '') ?? scenes.currentScene,
   )
+  const selection = computed(() => {
+    const current = timer.value ?? completed.value ?? state.value.selection
+    const selected =
+      current && getSceneById(current.sceneId)?.id === scene.value.id
+        ? snapshotScene({ ...current, sceneId: scene.value.id })
+        : { sceneId: scene.value.id }
+    return { ...selected, settings: selected.settings ?? scene.value.defaultSettings }
+  })
   let alarm: number | undefined
   let lastRaw: string | null = null
 
@@ -58,7 +68,7 @@ export const useFocusStore = defineStore('focus', () => {
     try {
       const raw = localStorage.getItem(key)
       if (raw === lastRaw) return
-      const id = timer.value?.id
+      const id = timer.value?.id ?? completed.value?.id
       state.value = restoreSnapshot(raw, known)
       completed.value = id && !timer.value ? records.value.find((r) => r.id === id) : undefined
       lastRaw = raw
@@ -95,9 +105,7 @@ export const useFocusStore = defineStore('focus', () => {
     refresh()
     if (timer.value || !validMinutes(plan.minutes) || !known(plan.sceneId)) return false
     scenes.selectScene(plan.sceneId)
-    selectedWork.value = plan.workName
-      ? { sceneId: plan.sceneId, workName: plan.workName }
-      : undefined
+    state.value.selection = snapshotScene(plan)
     completed.value = undefined
     if (!cycle.value) state.value.countdownMinutes = minutes.value
     state.value.pomodoro = plan.pomodoro === true
@@ -119,9 +127,7 @@ export const useFocusStore = defineStore('focus', () => {
         goal: goal.value,
         pomodoro: cycle.value,
         round: cycle.value ? 1 : undefined,
-        sceneId: scene.value.id,
-        workName:
-          selectedWork.value?.sceneId === scene.value.id ? selectedWork.value.workName : undefined,
+        ...snapshotScene(selection.value),
         minutes: minutes.value,
         id,
         startedAt: now.value,
@@ -146,11 +152,25 @@ export const useFocusStore = defineStore('focus', () => {
     state.value.timer = nextRound(timer.value, now.value)
     change()
   }
-  function reset() {
+  function reset(expectedId: string) {
     refresh()
-    if (!timer.value) return
+    if (timer.value?.id !== expectedId) return
     scenes.selectScene(timer.value.sceneId)
     state.value.timer = null
+    change()
+  }
+  function setDailyGoal(minutes: number) {
+    if (!validDailyGoal(minutes)) return
+    refresh()
+    state.value.dailyGoal = minutes
+    change()
+  }
+  function removeRecord(id: string) {
+    refresh()
+    const index = records.value.findIndex((record) => record.id === id)
+    if (index === -1) return
+    records.value.splice(index, 1)
+    if (completed.value?.id === id) completed.value = undefined
     change()
   }
   function onStorage(event: StorageEvent) {
@@ -168,7 +188,10 @@ export const useFocusStore = defineStore('focus', () => {
   })
   return {
     state,
-    selectedWork,
+    selection,
+    dailyGoal,
+    setDailyGoal,
+    removeRecord,
     goal,
     cycle,
     resting,

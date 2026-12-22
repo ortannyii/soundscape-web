@@ -10,6 +10,10 @@ import {
   localDay,
   nextRound,
   cleanGoal,
+  totalsByDay,
+  focusStreak,
+  validDailyGoal,
+  snapshotScene,
 } from '../src/focus/session.ts'
 
 const sceneId = 'midnight-city'
@@ -42,6 +46,56 @@ const cycle = {
   remaining: 1500000,
   deadline: start + 1500000,
 }
+
+test('daily targets are bounded and old snapshots still load', () => {
+  assert.equal(read(null).dailyGoal, undefined)
+  for (const value of [1, 60, 1440]) {
+    assert.equal(validDailyGoal(value), true)
+    assert.equal(
+      restoreSnapshot(JSON.stringify({ records: [], dailyGoal: value }), known).dailyGoal,
+      value,
+    )
+  }
+  for (const value of [0, -5, 1441, 1.25, '60', null]) {
+    assert.equal(validDailyGoal(value), false)
+    assert.equal(
+      restoreSnapshot(JSON.stringify({ records: [], dailyGoal: value }), known).dailyGoal,
+      undefined,
+    )
+  }
+})
+test('a streak counts local dates, tolerates an unfinished today, and ends at gaps', () => {
+  const day = (n) => new Date(2026, 11, 31 + n).getTime()
+  const data = [-3, -1, 0, 0, 1].map((offset) => ({ ...completed, completedAt: day(offset) }))
+  const sums = totalsByDay(data)
+  assert.equal(sums.get(day(0)), 2)
+  assert.equal(focusStreak(sums, day(1)), 3)
+  assert.equal(focusStreak(sums, day(2)), 3)
+  assert.equal(focusStreak(sums, day(3)), 0)
+  assert.equal(focusStreak(new Map(), day(1)), 0)
+  sums.delete(day(0))
+  assert.equal(focusStreak(sums, day(1)), 1)
+})
+test('studio settings survive a refresh, rest and replay independently of slider edits', () => {
+  const settings = { rainIntensity: 0, windIntensity: 0.35, lightIntensity: 1 }
+  const selection = snapshotScene({ sceneId, workId: 'work-A', workName: '  夜读  ', settings })
+  settings.windIntensity = 0
+  const state = read({ ...cycle, ...selection })
+  assert.equal(state.selection.settings.windIntensity, 0.35)
+  const record = finishIfDue(state, cycle.deadline)
+  state.timer.settings.windIntensity = 1
+  assert.equal(record.settings.windIntensity, 0.35)
+  assert.equal(record.workName, '夜读')
+  assert.equal(record.workId, 'work-A')
+  assert.deepEqual(snapshotScene(read(null, [record]).records[0]), selection)
+})
+test('invalid visual parameters do not cost the user a valid record', () => {
+  for (const rainIntensity of [-1, 1.1, '1', null]) {
+    const settings = { rainIntensity, windIntensity: 0, lightIntensity: 1 }
+    const state = read(null, [{ ...completed, settings }])
+    assert.deepEqual(state.records, [completed])
+  }
+})
 test('four rounds yield 100 minutes, with exactly three breaks', () => {
   let s = read(cycle)
   for (let i = 1; i <= 4; i++) {

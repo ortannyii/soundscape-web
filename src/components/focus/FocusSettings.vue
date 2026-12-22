@@ -25,14 +25,9 @@ function apply(minutes: number, sceneId = focus.scene.id) {
     invalid.value = true
     return
   }
-  const workName =
-    type.value !== 'scene' && focus.selectedWork?.sceneId === sceneId
-      ? focus.selectedWork.workName
-      : undefined
   focus.prepare({
     minutes,
-    sceneId,
-    workName,
+    ...(type.value === 'scene' ? { sceneId } : focus.selection),
     goal: type.value === 'goal' ? draft.value : focus.goal,
     pomodoro: type.value !== 'time' && focus.cycle,
   })

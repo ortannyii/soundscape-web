@@ -1,13 +1,31 @@
 <script setup lang="ts">
 import { computed, ref, defineAsyncComponent, watch } from 'vue'
 import { useRouter, RouterLink } from 'vue-router'
-import { AudioLines, ArrowLeft, ArrowUpRight, Timer, ChevronLeft, ChevronRight } from '@lucide/vue'
+import {
+  AudioLines,
+  ArrowLeft,
+  ArrowUpRight,
+  Timer,
+  ChevronLeft,
+  ChevronRight,
+  Trash2,
+  Search,
+} from '@lucide/vue'
 import { useFocusStore } from '../stores/focus'
-import { getSceneById } from '../data/scenes'
-import { dailyMinutes, formatTime, localDay, type FocusRecord } from '../focus/session'
+import { getSceneById, scenes } from '../data/scenes'
+import {
+  dailyMinutes,
+  formatTime,
+  localDay,
+  totalsByDay,
+  focusStreak,
+  type FocusRecord,
+} from '../focus/session'
 import '../styles/focus.css'
 import FocusHeatmap from '../components/focus/FocusHeatmap.vue'
 import FocusReport from '../components/focus/FocusReport.vue'
+import FocusProgress from '../components/focus/FocusProgress.vue'
+import FocusConfirm from '../components/focus/FocusConfirm.vue'
 
 const FocusCharts = defineAsyncComponent(() => import('../components/focus/FocusCharts.vue'))
 const router = useRouter()
@@ -16,20 +34,35 @@ const days = ref(7)
 const daily = computed(() => dailyMinutes(focus.records, focus.today, days.value))
 const page = ref(1)
 const filterDay = ref<number | null>(null)
-const history = computed(() =>
-  filterDay.value === null
-    ? focus.records
-    : focus.records.filter((r) => localDay(r.completedAt) === filterDay.value),
+const query = ref('')
+const sceneId = ref('')
+const mode = ref('')
+const pending = ref<FocusRecord>()
+const filtered = computed(
+  () => filterDay.value !== null || query.value.trim() || sceneId.value || mode.value,
 )
+const history = computed(() => {
+  if (!filtered.value) return focus.records
+  const keyword = query.value.trim().toLowerCase()
+  return focus.records.filter((r) => {
+    if (filterDay.value !== null && localDay(r.completedAt) !== filterDay.value) return false
+    if (mode.value && !!r.pomodoro !== (mode.value === 'pomodoro')) return false
+    const scene = getSceneById(r.sceneId)
+    if (sceneId.value && scene?.id !== sceneId.value) return false
+    return (
+      !keyword ||
+      [r.goal, r.workName, scene?.title, scene?.englishTitle].some((text) =>
+        text?.toLowerCase().includes(keyword),
+      )
+    )
+  })
+})
 const pageSize = 6
 const pages = computed(() => Math.ceil(history.value.length / pageSize))
 const rows = computed(() => history.value.slice((page.value - 1) * pageSize, page.value * pageSize))
-const today = computed(() =>
-  focus.records.reduce(
-    (sum, r) => sum + (localDay(r.completedAt) === focus.today ? r.minutes : 0),
-    0,
-  ),
-)
+const sums = computed(() => totalsByDay(focus.records))
+const today = computed(() => sums.value.get(focus.today) ?? 0)
+const streak = computed(() => focusStreak(sums.value, focus.today))
 const total = computed(() => focus.records.reduce((sum, r) => sum + r.minutes, 0))
 const date = new Intl.DateTimeFormat('zh-CN', {
   year: 'numeric',
@@ -39,7 +72,24 @@ const date = new Intl.DateTimeFormat('zh-CN', {
   minute: '2-digit',
   hour12: false,
 })
-watch([filterDay, () => focus.records.length], () => (page.value = 1))
+function clearFilters() {
+  filterDay.value = null
+  query.value = sceneId.value = mode.value = ''
+}
+function remove() {
+  if (pending.value) focus.removeRecord(pending.value.id)
+  pending.value = undefined
+}
+watch([filterDay, query, sceneId, mode], () => (page.value = 1))
+watch(pages, (count) => (page.value = Math.max(1, Math.min(page.value, count))))
+watch(
+  () => focus.records,
+  (records) => {
+    if (!records.length) clearFilters()
+    if (pending.value && !records.some((r) => r.id === pending.value?.id)) pending.value = undefined
+  },
+  { deep: 1 },
+)
 function again(r: FocusRecord) {
   if (focus.prepare(r)) void router.push({ name: 'focus' })
 }
@@ -70,21 +120,26 @@ function again(r: FocusRecord) {
         >
       </div>
       <p v-if="focus.storageError" role="status">本地存储不可用，当前仅展示本次打开期间的记录。</p>
+      <dl v-if="focus.records.length">
+        <div>
+          <dt>今日专注</dt>
+          <dd>{{ today }}<small>分钟</small></dd>
+        </div>
+        <div>
+          <dt>累计专注</dt>
+          <dd>{{ total }}<small>分钟</small></dd>
+        </div>
+        <div>
+          <dt>完成次数</dt>
+          <dd>{{ focus.records.length }}<small>次</small></dd>
+        </div>
+        <div>
+          <dt title="今天还未完成专注时，保留截至昨天的连续天数">连续专注</dt>
+          <dd>{{ streak }}<small>天</small></dd>
+        </div>
+      </dl>
+      <FocusProgress :minutes="today" />
       <template v-if="focus.records.length">
-        <dl>
-          <div>
-            <dt>今日专注</dt>
-            <dd>{{ today }}<small>分钟</small></dd>
-          </div>
-          <div>
-            <dt>累计专注</dt>
-            <dd>{{ total }}<small>分钟</small></dd>
-          </div>
-          <div>
-            <dt>完成次数</dt>
-            <dd>{{ focus.records.length }}<small>次</small></dd>
-          </div>
-        </dl>
         <div class="row period">
           <h2>近 {{ days }} 天</h2>
           <div class="period-tools">
@@ -103,20 +158,43 @@ function again(r: FocusRecord) {
           <h2>
             {{
               filterDay === null
-                ? '全部记录'
+                ? filtered
+                  ? '筛选结果'
+                  : '全部记录'
                 : new Date(filterDay).toLocaleDateString('zh-CN') + ' 的记录'
             }}
           </h2>
-          <span v-if="filterDay === null">按完成时间排序</span>
-          <button v-else @click="filterDay = null">查看全部</button>
+          <span role="status">共 {{ history.length }} 条</span>
+          <button v-if="filtered" @click="clearFilters">查看全部</button>
         </div>
-        <p v-if="!history.length" class="local">当天没有完成的专注</p>
+        <div class="filters">
+          <label
+            ><Search :size="16" /><input
+              v-model="query"
+              type="search"
+              aria-label="搜索专注记录"
+              placeholder="搜索目标、作品或场景"
+              maxlength="100"
+          /></label>
+          <select v-model="sceneId" aria-label="筛选场景">
+            <option value="">全部场景</option>
+            <option v-for="scene in scenes" :key="scene.id" :value="scene.id">
+              {{ scene.title }}
+            </option>
+          </select>
+          <select v-model="mode" aria-label="筛选模式">
+            <option value="">全部模式</option>
+            <option value="countdown">倒计时</option>
+            <option value="pomodoro">番茄钟</option>
+          </select>
+        </div>
+        <p v-if="!history.length" class="local">没有符合筛选条件的记录</p>
         <article v-for="r in rows" :key="r.id">
           <img :src="getSceneById(r.sceneId)?.cover" alt="" />
           <div>
             <h3>{{ r.goal || r.workName || getSceneById(r.sceneId)?.title }}</h3>
-            <div v-if="r.goal || r.pomodoro" class="metadata">
-              {{ getSceneById(r.sceneId)?.title
+            <div v-if="r.goal || r.workName || r.pomodoro" class="metadata">
+              {{ getSceneById(r.sceneId)?.title }}{{ r.workName && r.goal ? ' · ' + r.workName : ''
               }}{{ r.pomodoro ? ' · 番茄钟第 ' + r.round + ' 轮' : '' }}
             </div>
             <time :datetime="new Date(r.completedAt).toISOString()">{{
@@ -125,7 +203,28 @@ function again(r: FocusRecord) {
           </div>
           <span>{{ r.minutes }} 分钟</span>
           <button v-if="!focus.timer" @click="again(r)">再来一次<ArrowUpRight :size="16" /></button>
+          <button
+            class="remove"
+            :aria-label="'删除记录 ' + date.format(r.completedAt)"
+            title="删除记录"
+            @click="pending = r"
+          >
+            <Trash2 :size="16" />
+          </button>
         </article>
+        <FocusConfirm
+          v-if="pending"
+          title="删除这条记录？"
+          action="确认删除"
+          @cancel="pending = undefined"
+          @confirm="remove"
+        >
+          {{ date.format(pending.completedAt) }} ·
+          {{ pending.goal || pending.workName || getSceneById(pending.sceneId)?.title }}（{{
+            pending.minutes
+          }}
+          分钟）将从统计中移除，删除后无法恢复。
+        </FocusConfirm>
         <div v-if="pages > 1" class="pager">
           <button aria-label="上一页" :disabled="page === 1" @click="page--">
             <ChevronLeft :size="18" />
@@ -194,11 +293,11 @@ h2 {
   font-weight: 500;
 }
 dl {
-  margin: 30px 0 32px;
+  margin: 30px 0 0;
   padding: 28px 0;
   border-block: 1px solid #ffffff28;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
 }
 dl div + div {
   border-left: 1px solid #fff2;
@@ -242,7 +341,68 @@ small {
   color: #112121;
 }
 .history {
-  margin: 34px 0 18px;
+  margin: 34px 0 16px;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+}
+.history button {
+  margin-left: auto;
+  color: var(--tint);
+  font-size: 14px;
+}
+.filters {
+  display: grid;
+  grid-template-columns: 1fr 150px 150px;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.filters label,
+.filters select {
+  color-scheme: dark;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 44px;
+  border: 1px solid #ffffff2b;
+  border-radius: 8px;
+  color: #e0ebeb;
+  background: #ffffff08;
+  font-size: 14px;
+  padding-inline: 12px;
+  min-width: 0;
+}
+.filters option {
+  background: #142028;
+}
+.filters label:focus-within {
+  outline: 2px solid var(--tint);
+}
+.filters input {
+  background: none;
+  border: 0;
+  color: inherit;
+  min-width: 0;
+  flex: 1;
+  outline: 0;
+}
+.filters input::placeholder {
+  color: #b4c5c6;
+}
+article .remove {
+  color: #c2cdcd;
+  margin: 0;
+  width: 44px;
+  flex-shrink: 0;
+  justify-content: center;
+}
+article .remove:hover {
+  color: #ffbfad;
+  background: #ffad9115;
+  border-radius: 8px;
+}
+article > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 article {
   border-top: 1px solid #ffffff24;
@@ -313,7 +473,17 @@ article button {
   text-align: center;
   margin-top: 36px;
 }
-@media (max-width: 600px) {
+@media (max-width: 740px) {
+  .filters {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .filters label {
+    grid-column: 1/-1;
+  }
+  .filters input {
+    font-size: 16px;
+  }
   .focus-stats {
     padding-inline: 16px;
   }
@@ -322,7 +492,7 @@ article button {
   }
   dl {
     padding: 20px 0;
-    margin: 22px 0;
+    margin: 22px 0 0;
   }
   dd {
     font-size: 22px;
@@ -367,8 +537,45 @@ article button {
     font-size: 16px;
   }
   article img,
-  article button svg {
+  article button:not(.remove) svg {
     display: none;
+  }
+}
+@media (max-width: 480px) {
+  dl {
+    grid-template-columns: 1fr 1fr;
+    row-gap: 20px;
+  }
+  dl div:nth-child(3) {
+    padding-left: 0;
+    border-left: 0;
+  }
+  small {
+    display: inline;
+    margin-left: 4px;
+  }
+  article {
+    display: grid;
+    grid-template-columns: 1fr auto 44px;
+    gap: 0 6px;
+  }
+  article img {
+    display: none;
+  }
+  article > div {
+    grid-row: 1/3;
+  }
+  article span {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  article button:not(.remove) {
+    grid-row: 2;
+    grid-column: 2;
+  }
+  article .remove {
+    grid-column: 3;
+    grid-row: 1/3;
   }
 }
 </style>

@@ -1,7 +1,13 @@
-export interface FocusPlan {
+import type { SceneSettings } from '../types/scene'
+
+export interface FocusScene {
   sceneId: string
-  minutes: number
+  workId?: string
   workName?: string
+  settings?: SceneSettings
+}
+export interface FocusPlan extends FocusScene {
+  minutes: number
   goal?: string
   pomodoro?: boolean
 }
@@ -19,6 +25,8 @@ export interface Timer extends Session {
   remaining: number
 }
 export interface Snapshot {
+  selection?: FocusScene
+  dailyGoal?: number
   countdownMinutes?: number
   goal?: string
   pomodoro?: boolean
@@ -27,6 +35,25 @@ export interface Snapshot {
   records: FocusRecord[]
 }
 export const validMinutes = (value: number) => Number.isInteger(value) && value >= 1 && value <= 180
+export const validDailyGoal = (value: number) =>
+  Number.isInteger(value) && value >= 1 && value <= 1440
+
+// Only keep the three normalized values. A studio slider must not mutate past sessions.
+export function snapshotScene({ sceneId, workId, workName, settings }: FocusScene): FocusScene {
+  const scene: FocusScene = { sceneId }
+  if (typeof workId === 'string' && workId.trim()) scene.workId = workId.trim()
+  if (typeof workName === 'string' && workName.trim()) scene.workName = workName.trim()
+  if (settings) {
+    const { rainIntensity, windIntensity, lightIntensity } = settings
+    if (
+      [rainIntensity, windIntensity, lightIntensity].every(
+        (n) => Number.isFinite(n) && n >= 0 && n <= 1,
+      )
+    )
+      scene.settings = { rainIntensity, windIntensity, lightIntensity }
+  }
+  return scene
+}
 export const pomodoro = { rounds: 4, minutes: 25, rest: 5 }
 export function cleanGoal(value: unknown) {
   return typeof value === 'string' ? value.trim().slice(0, 60) : ''
@@ -61,23 +88,12 @@ export function finishIfDue(state: Snapshot, now: number) {
     state.timer = nextRound(timer, now)
     return
   }
-  const {
-    id,
-    sceneId,
-    minutes,
-    startedAt,
-    workName,
-    deadline,
-    goal,
-    pomodoro: cycle,
-    round,
-  } = timer
+  const { id, minutes, startedAt, deadline, goal, pomodoro: cycle, round } = timer
   const record = {
     id,
-    sceneId,
+    ...snapshotScene(timer),
     minutes,
     startedAt,
-    workName,
     goal,
     pomodoro: cycle,
     round,
@@ -139,6 +155,10 @@ export function restoreSnapshot(raw: string | null, known: (id: string) => boole
       seen.add(r.id)
       return true
     })
+    .map(({ sceneId, workId, workName, settings, ...session }) => ({
+      ...session,
+      ...snapshotScene({ sceneId, workId, workName, settings }),
+    }))
     .sort((a, b) => b.completedAt - a.completedAt)
   const t = saved.timer
   const timer =
@@ -151,9 +171,15 @@ export function restoreSnapshot(raw: string | null, known: (id: string) => boole
     t.remaining <= durationOf(t) &&
     (t.deadline === null ||
       (Number.isSafeInteger(t.deadline) && t.deadline >= t.startedAt && t.deadline <= 8.64e15))
-      ? t
+      ? { ...t, settings: snapshotScene(t).settings }
       : null
+  const selection = timer ?? saved.selection
   return {
+    selection:
+      selection && typeof selection.sceneId === 'string' && known(selection.sceneId)
+        ? snapshotScene(selection)
+        : undefined,
+    dailyGoal: saved.dailyGoal && validDailyGoal(saved.dailyGoal) ? saved.dailyGoal : undefined,
     goal: cleanGoal(timer?.goal ?? saved.goal),
     countdownMinutes:
       saved.countdownMinutes && validMinutes(saved.countdownMinutes)
@@ -181,12 +207,29 @@ export function localDay(time: number) {
   const d = new Date(time)
   return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
 }
-export function dailyMinutes(records: FocusRecord[], today: number, count: number) {
+export function totalsByDay(records: FocusRecord[]) {
   const sums = new Map<number, number>()
   for (const r of records) {
     const day = localDay(r.completedAt)
     sums.set(day, (sums.get(day) ?? 0) + r.minutes)
   }
+  return sums
+}
+
+// Today's unfinished day does not break a streak that ran through yesterday.
+export function focusStreak(sums: Map<number, number>, today: number) {
+  const cursor = new Date(today)
+  if (!sums.has(today)) cursor.setDate(cursor.getDate() - 1)
+  let days = 0
+  while (sums.has(cursor.getTime())) {
+    days++
+    cursor.setDate(cursor.getDate() - 1)
+  }
+  return days
+}
+
+export function dailyMinutes(records: FocusRecord[], today: number, count: number) {
+  const sums = totalsByDay(records)
   return Array.from({ length: count }, (_, i) => {
     const d = new Date(today)
     d.setDate(d.getDate() - count + 1 + i)

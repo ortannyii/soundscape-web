@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, provide, ref, watch } from 'vue'
+import { computed, nextTick, provide, ref, watch, watchEffect } from 'vue'
 import { RouterView, useRoute } from 'vue-router'
 import PageTransition from './components/PageTransition.vue'
 import SiteHeader from './components/SiteHeader.vue'
@@ -7,12 +7,21 @@ import SoundPanel from './components/SoundPanel.vue'
 import { useAudioStore } from './stores/audio'
 import { useSceneStore } from './stores/scene'
 import { useFocusStore } from './stores/focus'
+import { formatTime } from './focus/session'
 import { pageJourneyKey, type PageJourneyFrame } from './engines/pageJourney'
 
 const route = useRoute()
 const audioStore = useAudioStore()
 const sceneStore = useSceneStore()
-useFocusStore()
+const focus = useFocusStore()
+watchEffect(() => {
+  const title = route.meta.title
+  const page = typeof title === 'string' ? title + ' · SoundScape 声境' : 'SoundScape 声境'
+  const phase = focus.resting ? '休息' : '专注'
+  document.title = focus.timer
+    ? `${formatTime(focus.remaining)} ${phase}${focus.running ? '中' : '已暂停'} · ${page}`
+    : page
+})
 audioStore.initialize()
 const audioPageId = computed(() => {
   if (route.name === 'home') return 'home'

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch, onMounted, onBeforeUnmount } from 'vue'
+import { ref, watch, onMounted, onBeforeUnmount, type Component } from 'vue'
 import { RouterLink } from 'vue-router'
 import {
   AudioLines,
@@ -24,9 +24,16 @@ import SceneEnvironment from '../components/scene-selector/SceneEnvironment.vue'
 import SceneVisual from '../components/scene-selector/SceneVisual.vue'
 import FocusDial from '../components/focus/FocusDial.vue'
 import FocusSettings from '../components/focus/FocusSettings.vue'
+import FocusConfirm from '../components/focus/FocusConfirm.vue'
 import '../styles/focus.css'
 
+// B's renderer is available in integrated builds. Keep the standalone E branch runnable.
+const SceneCanvas = import.meta.glob<Component>('../components/studio/SceneCanvas*.vue', {
+  eager: true,
+  import: 'default',
+})['../components/studio/SceneCanvas.vue']
 const focus = useFocusStore()
+const resetId = ref<string>()
 const stage = ref<HTMLElement>()
 const settings = ref<InstanceType<typeof FocusSettings>>()
 const controls = ref<'normal' | 'quiet' | 'minimal'>('normal')
@@ -56,12 +63,10 @@ function move(e: PointerEvent) {
 function switchMode(cycle: boolean) {
   if (focus.timer || focus.cycle === cycle) return
   focus.prepare({
-    sceneId: focus.scene.id,
+    ...focus.selection,
     minutes: focus.state.countdownMinutes ?? 25,
     goal: focus.goal,
     pomodoro: cycle,
-    workName:
-      focus.selectedWork?.sceneId === focus.scene.id ? focus.selectedWork.workName : undefined,
   })
 }
 function open(type: 'time' | 'scene' | 'goal') {
@@ -74,6 +79,26 @@ function closeSettings() {
   busy.value = false
   show()
 }
+function askReset() {
+  if (!focus.timer) return
+  window.clearTimeout(idle)
+  busy.value = true
+  resetId.value = focus.timer.id
+}
+function closeReset() {
+  resetId.value = undefined
+  closeSettings()
+}
+function confirmReset() {
+  if (resetId.value) focus.reset(resetId.value)
+  closeReset()
+}
+watch(
+  () => focus.timer?.id,
+  (id) => {
+    if (resetId.value && resetId.value !== id) closeReset()
+  },
+)
 function key(e: KeyboardEvent) {
   if (busy.value || e.altKey || e.ctrlKey || e.metaKey) return
   if (controls.value !== 'normal') {
@@ -130,13 +155,22 @@ onBeforeUnmount(() => {
   >
     <Transition name="landscape">
       <div :key="focus.scene.id" class="landscape">
-        <SceneVisual
-          :scene="focus.scene"
-          active
-          :reduced-motion="reduced"
-          :read-transition-progress="() => 1"
+        <SceneCanvas
+          v-if="SceneCanvas"
+          class="studio-scene"
+          :scene-id="focus.scene.id"
+          :cover="focus.scene.cover"
+          :settings="focus.selection.settings"
         />
-        <SceneEnvironment v-if="!reduced" :scene-id="focus.scene.id" />
+        <template v-else>
+          <SceneVisual
+            :scene="focus.scene"
+            active
+            :reduced-motion="reduced"
+            :read-transition-progress="() => 1"
+          />
+          <SceneEnvironment v-if="!reduced" :scene-id="focus.scene.id" />
+        </template>
       </div>
     </Transition>
     <div class="shade"></div>
@@ -234,8 +268,9 @@ onBeforeUnmount(() => {
           v-if="focus.timer"
           class="reset"
           :title="focus.cycle ? '结束这组番茄钟' : '重置计时'"
-          aria-label="重置计时"
-          @click="focus.reset"
+          :aria-label="focus.cycle ? '结束这组番茄钟' : '重置计时'"
+          aria-haspopup="dialog"
+          @click="askReset"
         >
           <RotateCcw :size="17" />
         </button>
@@ -256,6 +291,15 @@ onBeforeUnmount(() => {
       <span>轻触显示面板</span>
     </button>
     <FocusSettings ref="settings" @close="closeSettings" />
+    <FocusConfirm
+      v-if="resetId"
+      :title="focus.cycle ? '结束这组番茄钟？' : '重置本次计时？'"
+      :action="focus.cycle ? '确认结束' : '确认重置'"
+      @cancel="closeReset"
+      @confirm="confirmReset"
+    >
+      {{ focus.resting ? '将取消后续轮次。' : '本轮时间不计入统计。' }}已完成的记录会保留。
+    </FocusConfirm>
   </section>
 </template>
 <style scoped>
@@ -273,6 +317,7 @@ onBeforeUnmount(() => {
 .focus-page:fullscreen {
   overflow: auto;
 }
+.studio-scene,
 .landscape,
 .shade {
   position: absolute;
