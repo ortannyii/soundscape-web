@@ -62,17 +62,20 @@ export function followSettings(initial: SceneSettings, slowSeconds: number) {
   const target = { ...initial }
   const current = { ...initial }
   const slow = { ...initial }
+  const set = (next: SceneSettings) => {
+    for (const key of settingKeys) target[key] = clamp(next[key])
+  }
   const jump = () => {
     Object.assign(current, target)
     Object.assign(slow, target)
   }
+  set(initial)
+  jump()
   return {
     current: current as Readonly<SceneSettings>,
     slow: slow as Readonly<SceneSettings>,
     jump,
-    set(next: SceneSettings) {
-      for (const key of settingKeys) target[key] = clamp(next[key])
-    },
+    set,
     step(dt: number) {
       easeSettings(current, target, dt)
       const step = 1 - Math.exp(-dt / slowSeconds)
@@ -157,9 +160,9 @@ export function makePuff(width: number, height: number, color: string, seed: num
   return canvas
 }
 
-/** Sharpness for the screen, held down on large ones. */
+/** Sharpness for the screen, held down on large ones. 1920 x 1080 is drawn pixel for pixel. */
 export function canvasScale(width: number, height: number) {
-  return Math.min(1.5, Math.sqrt(1_800_000 / (width * height)))
+  return Math.min(1.5, Math.sqrt(2_080_000 / (width * height)))
 }
 
 /** Compared with a 1440 x 900 screen, so phones get fewer particles. */

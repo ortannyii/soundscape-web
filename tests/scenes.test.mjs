@@ -101,6 +101,7 @@ test('the cabin still snows at its default rainIntensity of 0', () => {
 test('settings start at the saved values and stay within 0 to 1', () => {
   const settings = followSettings(storm, 1.5)
   assert.deepEqual(settings.current, storm)
+  assert.equal(followSettings({ ...storm, windIntensity: 4 }, 1.5).current.windIntensity, 1)
   settings.set({ rainIntensity: -3, windIntensity: 9, lightIntensity: 0.5 })
   settings.jump()
   assert.deepEqual(settings.current, { rainIntensity: 0, windIntensity: 1, lightIntensity: 0.5 })

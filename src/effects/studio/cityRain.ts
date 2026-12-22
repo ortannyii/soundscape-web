@@ -31,9 +31,9 @@ export interface CityPhase extends RainPhase {
 }
 
 export const layers: readonly RainLayer[] = [
-  { count: 1000, speed: 640, length: 17, width: 0.8, alpha: 0.2 },
-  { count: 440, speed: 1020, length: 36, width: 1.1, alpha: 0.25 },
-  { count: 110, speed: 1560, length: 96, width: 2.4, alpha: 0.32 },
+  { count: 1000, speed: 640, length: 22, width: 0.8, alpha: 0.42 },
+  { count: 440, speed: 1020, length: 46, width: 1.1, alpha: 0.55 },
+  { count: 110, speed: 1560, length: 104, width: 2.2, alpha: 0.42 },
 ]
 
 /** Where an upright phone screen looks, from 0 (left) to 1 (right). */
@@ -42,7 +42,9 @@ export const FOCUS = 0.74
 const WET_SECONDS = 1.6
 const BEADS = 720
 const RUNNERS = 18
-const CELL = 40
+/** Beads are painted once, each in its own cell, at this many pixels per CSS pixel. */
+const BEAD_SCALE = 1.5
+const CELL = 24
 const ATLAS_COLUMNS = 30
 
 export function advancePhase(phase: CityPhase, settings: SceneSettings, dt: number) {
@@ -66,7 +68,7 @@ export function createCityRain(cover: HTMLImageElement, initial: SceneSettings):
   const phase: CityPhase = { fall: 0, wind: 0, glass: 0, time: 0 }
   const lamps = extractLamps(cover)
   const bloom = blurred(lamps, 800, 4)
-  const rainfall = createRainfall(layers, 'rgb(188, 208, 234)')
+  const rainfall = createRainfall(layers, '188, 208, 234')
   const atlas = makeCanvas(
     CELL * ATLAS_COLUMNS,
     CELL * Math.ceil((BEADS + RUNNERS) / ATLAS_COLUMNS),
@@ -143,7 +145,9 @@ export function createCityRain(cover: HTMLImageElement, initial: SceneSettings):
     }
   }
 
-  /** A bead is a tiny lens: it shows the scene behind it upside down, with a rim and a glint. */
+  const runnerRadius = (index: number) => 2.9 + 2.3 * hash(index, 85)
+
+  /** A bead is a tiny lens: it shows the scene behind it upside down, darker towards its top. */
   function bakeBeads() {
     const { canvas, context } = atlas
     context.clearRect(0, 0, canvas.width, canvas.height)
@@ -153,51 +157,59 @@ export function createCityRain(cover: HTMLImageElement, initial: SceneSettings):
     for (let i = 0; i < BEADS + RUNNERS; i++) {
       const u = hash(i, 71)
       const v = i < BEADS ? hash(i, 72) : 0.55
-      const cx = ((i % ATLAS_COLUMNS) + 0.5) * CELL
-      const cy = (Math.floor(i / ATLAS_COLUMNS) + 0.5) * CELL
-      const r = CELL * 0.44
-      context.save()
-      context.beginPath()
-      context.ellipse(cx, cy, r * (0.82 + 0.16 * hash(i, 74)), r, 0, 0, Math.PI * 2)
-      context.clip()
-      context.translate(cx, cy)
-      context.scale(-1, -1)
+      const r = (i < BEADS ? beadAt(i).r : runnerRadius(i - BEADS)) * BEAD_SCALE
       const sx = clamp(u - 0.15) * (view.width - viewWidth)
       const sy = clamp(v * 0.5 + 0.35) * (view.height - viewHeight)
+      context.save()
+      context.translate(
+        ((i % ATLAS_COLUMNS) + 0.5) * CELL,
+        (Math.floor(i / ATLAS_COLUMNS) + 0.5) * CELL,
+      )
+      context.beginPath()
+      context.ellipse(0, 0, r * (0.82 + 0.16 * hash(i, 74)), r, 0, 0, Math.PI * 2)
+      context.clip()
+      context.save()
+      context.scale(-1, -1)
       context.drawImage(view, sx, sy, viewWidth, viewHeight, -r, -r, r * 2, r * 2)
       context.globalCompositeOperation = 'lighter'
-      context.globalAlpha = 0.8
+      context.globalAlpha = 0.9
       context.drawImage(view, sx, sy, viewWidth, viewHeight, -r, -r, r * 2, r * 2)
       context.restore()
 
-      context.save()
-      context.beginPath()
-      context.arc(cx, cy, r, 0, Math.PI * 2)
-      context.clip()
-      const shade = context.createRadialGradient(cx, cy + r * 0.25, r * 0.25, cx, cy, r)
-      shade.addColorStop(0, 'rgba(160, 188, 220, 0.16)')
-      shade.addColorStop(0.75, 'rgba(8, 14, 28, 0.1)')
-      shade.addColorStop(1, 'rgba(4, 8, 18, 0.6)')
-      context.globalCompositeOperation = 'source-atop'
+      const shade = context.createLinearGradient(0, -r, 0, r)
+      shade.addColorStop(0, 'rgba(8, 10, 26, 0.4)')
+      shade.addColorStop(0.45, 'rgba(8, 10, 26, 0)')
+      shade.addColorStop(1, 'rgba(206, 214, 255, 0.3)')
       context.fillStyle = shade
-      context.fillRect(cx - r, cy - r, r * 2, r * 2)
-      context.fillStyle = 'rgba(232, 242, 255, 0.72)'
-      context.beginPath()
-      context.ellipse(cx - r * 0.28, cy - r * 0.42, r * 0.2, r * 0.13, -0.5, 0, Math.PI * 2)
-      context.fill()
+      context.fillRect(-r, -r, r * 2, r * 2)
+      const shine = context.createRadialGradient(
+        -r * 0.28,
+        -r * 0.42,
+        0,
+        -r * 0.28,
+        -r * 0.42,
+        r * 0.4,
+      )
+      shine.addColorStop(0, 'rgba(236, 244, 255, 0.9)')
+      shine.addColorStop(1, 'rgba(236, 244, 255, 0)')
+      context.fillStyle = shine
+      context.fillRect(-r, -r, r * 2, r * 2)
       context.restore()
     }
   }
 
+  /** `size` is relative to how large the bead was painted. */
   function drawBead(
     context: CanvasRenderingContext2D,
     cell: number,
     x: number,
     y: number,
-    r: number,
+    size: number,
     stretch: number,
     alpha: number,
   ) {
+    const w = (CELL / BEAD_SCALE) * size
+    const h = w * stretch
     context.globalAlpha = alpha
     context.drawImage(
       atlas.canvas,
@@ -205,10 +217,10 @@ export function createCityRain(cover: HTMLImageElement, initial: SceneSettings):
       Math.floor(cell / ATLAS_COLUMNS) * CELL,
       CELL,
       CELL,
-      x - r * 1.14,
-      y - r * 1.14 * stretch,
-      r * 2.28,
-      r * 2.28 * stretch,
+      x - w / 2,
+      y - h / 2,
+      w,
+      h,
     )
   }
 
@@ -217,8 +229,8 @@ export function createCityRain(cover: HTMLImageElement, initial: SceneSettings):
     for (let i = 0; i < count; i++) {
       const seen = presence(i, count, slow.rainIntensity, 0.08)
       if (seen === 0) break
-      const bead = beadAt(i)
-      drawBead(context, i, bead.x, bead.y, bead.r * (0.5 + 0.5 * seen), 1.08, 0.85 * seen)
+      const { x, y } = beadAt(i)
+      drawBead(context, i, x, y, 0.5 + 0.5 * seen, 1.08, 0.85 * seen)
     }
     context.globalAlpha = 1
   }
@@ -237,7 +249,7 @@ export function createCityRain(cover: HTMLImageElement, initial: SceneSettings):
       const slip = hash(i, 84) * 6.28
       // The slope of the sine stays under 1, so a drop can pause but never climbs.
       const y = path + 19 * Math.sin(path / 21 + slip) - 20
-      const radius = 2.9 + 2.3 * hash(i, 85)
+      const radius = runnerRadius(i)
       const column = hash(i * 131 + 7, life) * width
       const xAt = (at: number) =>
         column + 5 * Math.sin(at / 47 + slip) + 2.4 * Math.sin(at / 17 + slip * 2)
@@ -264,9 +276,9 @@ export function createCityRain(cover: HTMLImageElement, initial: SceneSettings):
         const left = 1 - (y - at) / trail
         if (left <= 0 || at > y - 8) continue
         const r = (0.7 + 1.5 * hash(i * 977 + life, step + 5000)) * (0.4 + 0.6 * left)
-        drawBead(context, BEADS + i, xAt(at), at, r, 1.1, 0.8 * seen * left)
+        drawBead(context, BEADS + i, xAt(at), at, r / radius, 1.1, 0.8 * seen * left)
       }
-      drawBead(context, BEADS + i, xAt(y), y, radius, 1.3, 0.95 * seen)
+      drawBead(context, BEADS + i, xAt(y), y, 1, 1.3, 0.95 * seen)
     }
     context.globalAlpha = 1
   }
@@ -303,10 +315,10 @@ export function createCityRain(cover: HTMLImageElement, initial: SceneSettings):
       back.globalAlpha = 1
       back.drawImage(plate.canvas, 0, 0, width, height)
       back.globalCompositeOperation = 'lighter'
-      rainfall.drawFar(back, 0, view)
-      rainfall.drawFar(back, 1, view)
+      rainfall.draw(back, 0, view)
+      rainfall.draw(back, 1, view)
       back.globalCompositeOperation = 'source-over'
-      rainfall.drawNear(front, view)
+      rainfall.draw(front, 2, view)
       drawBeads(front)
       drawRunners(front)
     },

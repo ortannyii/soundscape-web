@@ -42,9 +42,9 @@ export interface ForestPhase extends RainPhase {
 }
 
 export const rainLayers: readonly RainLayer[] = [
-  { count: 1100, speed: 600, length: 15, width: 0.9, alpha: 0.26 },
-  { count: 520, speed: 960, length: 32, width: 1.1, alpha: 0.3 },
-  { count: 120, speed: 1450, length: 92, width: 2.4, alpha: 0.4 },
+  { count: 1100, speed: 600, length: 20, width: 0.9, alpha: 0.5 },
+  { count: 520, speed: 960, length: 42, width: 1.1, alpha: 0.6 },
+  { count: 120, speed: 1450, length: 100, width: 2.2, alpha: 0.46 },
 ]
 
 export interface LeafLayer {
@@ -223,7 +223,7 @@ export function createQuietForest(cover: HTMLImageElement, initial: SceneSetting
   }
   const coverWidth = cover.naturalWidth
   const coverHeight = cover.naturalHeight
-  const rainfall = createRainfall(rainLayers, 'rgb(196, 214, 214)')
+  const rainfall = createRainfall(rainLayers, '200, 218, 220')
 
   const slopeAt = (u: number, v: number) =>
     ((u - sun.u) * coverWidth) / Math.max(1, (v - sun.v) * coverHeight)
@@ -612,12 +612,12 @@ export function createQuietForest(cover: HTMLImageElement, initial: SceneSetting
       drawMist(back)
       drawBeams(back)
       drawMotes(back)
-      rainfall.drawFar(back, 0, view)
+      rainfall.draw(back, 0, view)
       drawLeaves(back, 0)
-      rainfall.drawFar(back, 1, view)
+      rainfall.draw(back, 1, view)
       drawLeaves(back, 1)
       drawLeaves(front, 2)
-      rainfall.drawNear(front, view)
+      rainfall.draw(front, 2, view)
     },
   }
 }

@@ -4,7 +4,7 @@
 */
 
 import type { SceneSettings } from '../../types/scene'
-import { gust, hash, makeCanvas, placeFalling, presence } from './atmosphere'
+import { clamp, gust, hash, makeCanvas, placeFalling, presence } from './atmosphere'
 
 /** Distance travelled so far, in seconds at nominal speed. */
 export interface RainPhase {
@@ -19,6 +19,7 @@ export interface RainLayer {
   speed: number
   length: number
   width: number
+  /** Of a bright drop, at the brightest part of its streak. */
   alpha: number
 }
 
@@ -61,25 +62,24 @@ export function dropAt(
     width,
     height,
     RAIN_MARGIN_X,
-    layer.length * 1.6,
+    // The longest streak is a little shorter than this, so none is cut off as it starts over.
+    layer.length * 2,
   )
 }
 
-function makeStreak() {
-  const { canvas, context } = makeCanvas(8, 128)
-  const along = context.createLinearGradient(0, 0, 0, 128)
-  along.addColorStop(0, 'rgba(206, 222, 242, 0)')
-  along.addColorStop(0.75, 'rgba(206, 222, 242, 0.75)')
-  along.addColorStop(1, 'rgba(226, 238, 252, 0.25)')
+/**
+ * A streak of rain, tail at the top: it fades in along its length and is brightest just above
+ * the drop itself. The empty columns on both sides keep its edges soft at any angle.
+ */
+function makeStreak(color: string) {
+  const { canvas, context } = makeCanvas(3, 64)
+  const along = context.createLinearGradient(0, 0, 0, 64)
+  along.addColorStop(0, `rgba(${color}, 0)`)
+  along.addColorStop(0.5, `rgba(${color}, 0.36)`)
+  along.addColorStop(0.9, `rgba(${color}, 1)`)
+  along.addColorStop(1, `rgba(${color}, 0)`)
   context.fillStyle = along
-  context.fillRect(0, 0, 8, 128)
-  context.globalCompositeOperation = 'destination-in'
-  const across = context.createLinearGradient(0, 0, 8, 0)
-  across.addColorStop(0, 'rgba(0, 0, 0, 0)')
-  across.addColorStop(0.5, 'rgba(0, 0, 0, 1)')
-  across.addColorStop(1, 'rgba(0, 0, 0, 0)')
-  context.fillStyle = across
-  context.fillRect(0, 0, 8, 128)
+  context.fillRect(1, 0, 1, 64)
   return canvas
 }
 
@@ -91,56 +91,37 @@ function heading({ phase, settings }: RainView) {
   return { x: lean / size, y: 1 / size }
 }
 
-/** The last layer is the one closest to the viewer. */
+/** `color` is "red, green, blue". */
 export function createRainfall(layers: readonly RainLayer[], color: string) {
-  const streak = makeStreak()
-  const layerCount = (index: number, area: number) => Math.round(layers[index].count * area)
+  const streak = makeStreak(color)
 
   return {
-    drawFar(context: CanvasRenderingContext2D, index: number, view: RainView) {
+    draw(context: CanvasRenderingContext2D, index: number, view: RainView) {
       const { rainIntensity, lightIntensity } = view.settings
       const layer = layers[index]
-      const count = layerCount(index, view.area)
+      const count = Math.round(layer.count * view.area)
       const way = heading(view)
       const reach = layer.length * (0.6 + 0.75 * rainIntensity)
       const base = layer.alpha * (0.7 + 0.5 * rainIntensity) * (0.8 + 0.45 * lightIntensity)
-      context.lineWidth = layer.width
-      context.strokeStyle = color
-      // One stroke per drop. A single path holding them all looks the same but takes the browser
-      // several times longer, because it has to work out the whole screen at once.
-      for (let tone = 0; tone < 3; tone++) {
-        context.globalAlpha = base * (0.6 + 0.4 * tone)
-        for (let i = tone; i < count; i += 3) {
-          const seen = presence(i, count, rainIntensity)
-          if (seen === 0) break
-          const drop = dropAt(layers, index, i, view.phase, view.width, view.height)
-          const length = reach * (0.7 + 0.6 * hash(i, 75 + index)) * seen
-          context.beginPath()
-          context.moveTo(drop.x - way.x * length, drop.y - way.y * length)
-          context.lineTo(drop.x, drop.y)
-          context.stroke()
-        }
-      }
-      context.globalAlpha = 1
-    },
-
-    drawNear(context: CanvasRenderingContext2D, view: RainView) {
-      const index = layers.length - 1
-      const layer = layers[index]
-      const count = layerCount(index, view.area)
-      const way = heading(view)
+      const across = layer.width * 3
+      context.save()
+      // All drops fall the same way, so the canvas is turned once instead of once per drop.
+      context.transform(way.y, -way.x, way.x, way.y, 0, 0)
       for (let i = 0; i < count; i++) {
-        const seen = presence(i, count, view.settings.rainIntensity)
+        const seen = presence(i, count, rainIntensity)
         if (seen === 0) break
-        const drop = dropAt(layers, index, i, view.phase, view.width, view.height)
-        const length = layer.length * (0.6 + 0.6 * hash(i, 79))
-        context.save()
-        context.globalAlpha = layer.alpha * seen * (0.55 + 0.45 * hash(i, 80))
-        context.translate(drop.x, drop.y)
-        context.rotate(-Math.atan2(way.x, way.y))
-        context.drawImage(streak, -layer.width / 2, -length, layer.width, length)
-        context.restore()
+        const { x, y } = dropAt(layers, index, i, view.phase, view.width, view.height)
+        const length = reach * (0.55 + 0.9 * hash(i, 75 + index))
+        context.globalAlpha = clamp(base * seen * (0.35 + 0.65 * hash(i, 85 + index)))
+        context.drawImage(
+          streak,
+          x * way.y - y * way.x - across / 2,
+          x * way.x + y * way.y - length,
+          across,
+          length,
+        )
       }
+      context.restore()
     },
   }
 }
