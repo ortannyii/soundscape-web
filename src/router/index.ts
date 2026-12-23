@@ -24,8 +24,7 @@ const router = createRouter({
     {
       path: '/collection',
       name: 'collection',
-      component: () => import('../views/StatusView.vue'),
-      props: { title: '我的声境', message: '作品保存与管理将在工作台接入后开放。' },
+      component: () => import('../views/CollectionView.vue'),
       meta: { title: '我的声境' },
     },
     {
