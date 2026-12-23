@@ -66,6 +66,21 @@ npm run build
 4. 打开 `/studio/midnight-city?work=不存在的ID`，确认提示后恢复场景默认值。在 375px 宽度下展开底部面板，确认滑块与保存按钮可用。
 5. 运行 `npm test`。
 
+## D → B 交接
+
+D 模块已合并到 `main`，合并提交为 `3b176af`（PR #1，包含 `b55293f` 数据层与测试、`557f0fa` 工作台调节与保存、`f8096a5` 我的声境、`661bee7` 文档）。
+
+- 启动方式：拉取 `main` 后执行 `npm install`、`npm run dev`，打开 [http://127.0.0.1:5173/studio/midnight-city](http://127.0.0.1:5173/studio/midnight-city)。
+- 参数接口：工作台的实时参数在 `useSceneStore().settings`（`rainIntensity`、`windIntensity`、`lightIntensity`，取值 0–1），滑块会实时写入；参数约定和存储格式见 [D 模块：工作台与作品管理](docs/studio-works.md)。
+- 接入正式画面：把 `StudioView.vue` 中的 `<StudioPreview>` 换成 `SceneCanvas`，传入 `:scene-id="scene.id"`、`:cover="scene.cover"`、`:settings="sceneStore.settings"`；`SettingPearls` 同样读取 `sceneStore.settings`。`StudioControls` 和作品保存流程不需要改动。
+- 本阶段验收：
+  1. 在 `/studio/midnight-city` 拖动三个滑块，占位预览与数值同步变化；「恢复默认」可用，参数改动后底部有未保存提示。
+  2. 保存作品时，空名称或超过 30 个字会出现提示；保存后地址栏带 `?work=`，刷新或从「我的声境」重新打开时，三个滑块恢复为保存值；「保存修改」更新原作品。
+  3. 在「我的声境」搜索、按场景筛选、切换三种排序、重命名、删除确认，以及无结果时清除筛选都正常。
+  4. `/studio/arctic-cabin` 的 `rainIntensity` 显示为「降雪强度」，默认 0% / 40% / 65%；`/studio/midnight-city?work=不存在` 会给出提示并恢复默认值。
+  5. 375px 宽度下底部面板可展开并操作；`npm test`、`npm run lint`、`npm run build` 通过。
+- 合并注意：B 分支合并到 `main` 时，`src/views/StudioView.vue` 会有内容冲突（`src/styles/base.css`、`src/components/SiteHeader.vue` 也可能冲突），按 `docs/studio-works.md` 的说明手工合并。
+
 ## 小组分工
 
 | 顺序 | 工作                                             |
