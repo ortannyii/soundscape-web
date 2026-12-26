@@ -3,6 +3,7 @@ import { ArrowLeft, LibraryBig } from '@lucide/vue'
 import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import ToastNotice from '../components/ToastNotice.vue'
+import ScenePlayback from '../components/ScenePlayback.vue'
 import WorkNameDialog from '../components/WorkNameDialog.vue'
 import StudioControls from '../components/studio/StudioControls.vue'
 import StudioPreview from '../components/studio/StudioPreview.vue'
@@ -143,6 +144,7 @@ function saveWork(name: string) {
           <p class="studio-page__category">{{ categoryLabels[scene.category] }} · 创作工作台</p>
           <h1>{{ scene.title }}</h1>
           <p class="studio-page__description">{{ scene.description }}</p>
+          <ScenePlayback />
         </div>
         <StudioControls @save="openSaveDialog" />
       </div>
