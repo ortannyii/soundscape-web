@@ -7,6 +7,9 @@ import {
   type AudioTrackConfig,
 } from './audioConfig'
 import { createUISounds, type UISoundCue } from './UISounds'
+import type { SceneSettings } from '../types/scene'
+
+export type AudioMix = Pick<SceneSettings, 'rainIntensity' | 'windIntensity'>
 
 export interface UISoundSequence {
   play(cue: UISoundCue, scene?: AudioPageId): void
@@ -19,6 +22,10 @@ export interface AudioSnapshot {
   enabled: boolean
   volume: number
   unlocked: boolean
+  muted: boolean
+  mix: AudioMix
+  loading: boolean
+  error: string
 }
 
 type SnapshotListener = (snapshot: AudioSnapshot) => void
@@ -26,7 +33,8 @@ type SnapshotListener = (snapshot: AudioSnapshot) => void
 interface Voice {
   el: HTMLAudioElement
   gain: GainNode
-  live: boolean
+  state: 'idle' | 'loading' | 'playing' | 'failed'
+  timeout: number | null
 }
 
 interface Deck {
@@ -42,6 +50,8 @@ interface Deck {
 }
 
 const LOOP_CHECK_MS = 120
+const LOAD_TIMEOUT_MS = 15000
+const MIX_RAMP_SECONDS = 0.45
 const STOP_FADE_PAD_MS = 120
 const SILENT_GAIN = 0.0001
 const DEFAULT_UI_SOUND_VOLUME = 0.2
@@ -49,6 +59,13 @@ const DEFAULT_UI_SOUND_VOLUME = 0.2
 function clamp01(value: number): number {
   if (!Number.isFinite(value)) return 0
   return Math.min(1, Math.max(0, value))
+}
+
+function ramp(gain: AudioParam, target: number, now: number, duration: number) {
+  const current = gain.value
+  gain.cancelScheduledValues(now)
+  gain.setValueAtTime(current, now)
+  gain.linearRampToValueAtTime(target, now + duration)
 }
 
 function softPeakCurve(limitDb: number) {
@@ -90,29 +107,26 @@ class AudioManager {
   private uiVoices = new Map<UISoundCue, () => void>()
   private decks = new Map<string, Deck>()
   private pageId: AudioPageId | null = null
-  private playingPage: AudioPageId | null = null
+  private mix: AudioMix = { rainIntensity: 0, windIntensity: 0 }
   private enabled = false
   private volume = DEFAULT_MASTER_VOLUME
   private unlocked = false
   private unlocking: Promise<void> | null = null
-  private paused = false
+  private muted = false
+  private contextError = ''
   private listeners = new Set<SnapshotListener>()
-  private readonly handleGesture = (event: MouseEvent) => {
-    if (event.isTrusted) void this.unlock()
-  }
 
   private readonly handlePageHide = (event: PageTransitionEvent) => {
     if (!event.persisted) this.dispose()
   }
 
   constructor() {
-    window.addEventListener('click', this.handleGesture, { capture: true })
     window.addEventListener('pagehide', this.handlePageHide)
   }
 
   beginUISoundSequence(): UISoundSequence {
     const revision = this.uiRevision
-    const enabledAtStart = this.enabled && this.uiSoundsEnabled && !this.paused
+    const enabledAtStart = this.enabled && this.unlocked && this.uiSoundsEnabled && !this.muted
     const played = new Set<UISoundCue>()
     const voices = new Set<() => void>()
     let cancelled = false
@@ -161,113 +175,64 @@ class AudioManager {
     this.uiVoices.clear()
   }
 
-  playPage(pageId: string | null): void {
-    const next = getAudioPage(pageId)
-    this.pageId = next ? next.pageId : null
-    if (this.unlocked && this.enabled) {
-      this.applyTarget()
-    } else {
-      this.emit()
+  playPage(pageId: string | null, settings?: AudioMix): void {
+    const page = getAudioPage(pageId)
+    const changed = this.pageId !== (page?.pageId ?? null)
+    this.pageId = page?.pageId ?? null
+    // Remember edits made before the first play gesture and while playback is off.
+    this.mix = {
+      rainIntensity: clamp01(settings?.rainIntensity ?? 0),
+      windIntensity: clamp01(settings?.windIntensity ?? 0),
     }
-  }
-
-  crossfade(nextPage: string | null): void {
-    this.playPage(nextPage)
-  }
-
-  pause(): void {
-    this.paused = true
-    this.stopUISounds()
-    if (!this.ctx || !this.master) return
-    const now = this.ctx.currentTime
-    const gain = this.master.gain
-    gain.cancelScheduledValues(now)
-    gain.setValueAtTime(gain.value, now)
-    gain.linearRampToValueAtTime(0.0001, now + 0.45)
+    if (this.unlocked && this.enabled) {
+      if (changed) return this.applyTarget()
+      for (const track of page?.tracks ?? []) {
+        if (!track.control) continue
+        const deck = this.decks.get(track.id)
+        const scale = this.mix[track.control]
+        if (!deck || deck.scale === scale || !this.ctx) continue
+        deck.scale = scale
+        ramp(deck.trackGain.gain, track.gain * scale, this.ctx.currentTime, MIX_RAMP_SECONDS)
+      }
+    }
     this.emit()
   }
 
-  resume(): void {
-    this.paused = false
-    if (!this.ctx || !this.master) return
-    const now = this.ctx.currentTime
-    const gain = this.master.gain
-    gain.cancelScheduledValues(now)
-    gain.setValueAtTime(gain.value, now)
-    gain.linearRampToValueAtTime(this.enabled ? this.volume : 0.0001, now + 0.45)
-    this.emit()
+  setMuted(muted: boolean): void {
+    this.muted = muted
+    if (muted) this.stopUISounds()
+    this.updateMaster()
   }
 
   setMasterVolume(volume: number): void {
     this.volume = clamp01(volume)
-    if (!this.ctx || !this.master) return
-    const now = this.ctx.currentTime
-    const gain = this.master.gain
-    gain.cancelScheduledValues(now)
-    gain.setValueAtTime(gain.value, now)
-    gain.linearRampToValueAtTime(this.enabled && !this.paused ? this.volume : 0, now + 0.3)
-    this.emit()
+    this.updateMaster()
   }
 
-  setTrackVolume(trackId: string, volume: number): void {
-    const deck = this.decks.get(trackId)
-    if (!deck) return
-    deck.scale = clamp01(volume)
-    const page = getAudioPage(this.pageId)
-    if (!this.ctx || deck.active < 0 || !page?.tracks.some((track) => track.id === trackId)) return
-    const now = this.ctx.currentTime
-    const target = Math.max(0.0001, deck.config.gain * deck.scale)
-    const gain = deck.trackGain.gain
-    gain.cancelScheduledValues(now)
-    gain.setValueAtTime(Math.max(gain.value, 0.0001), now)
-    gain.linearRampToValueAtTime(target, now + 0.25)
+  private updateMaster(): void {
+    if (this.ctx && this.master) {
+      const target = this.enabled && !this.muted ? this.volume : 0
+      ramp(this.master.gain, target, this.ctx.currentTime, 0.12)
+    }
+    this.emit()
   }
 
   setEnabled(enabled: boolean): void {
     if (this.enabled === enabled) return
     this.enabled = enabled
-    if (!enabled) this.stopUISounds()
-    if (!this.ctx || !this.unlocked) {
-      this.emit()
-      return
-    }
-    if (enabled) {
-      const now = this.ctx.currentTime
-      this.master?.gain.cancelScheduledValues(now)
-      this.master?.gain.setValueAtTime(this.master.gain.value, now)
-      this.master?.gain.linearRampToValueAtTime(this.paused ? 0 : this.volume, now + 0.4)
-      this.applyTarget()
-    } else {
-      const now = this.ctx.currentTime
-      for (const deck of this.decks.values()) {
-        this.fadeOutDeck(deck, now)
+    this.contextError = ''
+    if (!enabled) {
+      this.stopUISounds()
+      if (this.ctx) {
+        for (const deck of this.decks.values()) this.fadeOutDeck(deck, this.ctx.currentTime)
       }
-      this.master?.gain.cancelScheduledValues(now)
-      this.master?.gain.setValueAtTime(this.master.gain.value, now)
-      this.master?.gain.linearRampToValueAtTime(0, now + 0.2)
-      this.playingPage = null
-      this.emit()
+    } else if (this.unlocked) {
+      this.applyTarget()
     }
-  }
-
-  stop(): void {
-    this.pageId = null
-    this.stopUISounds()
-    if (!this.ctx || !this.unlocked) {
-      this.playingPage = null
-      this.emit()
-      return
-    }
-    const now = this.ctx.currentTime
-    for (const deck of this.decks.values()) {
-      this.fadeOutDeck(deck, now)
-    }
-    this.playingPage = null
-    this.emit()
+    this.updateMaster()
   }
 
   dispose(): void {
-    window.removeEventListener('click', this.handleGesture, { capture: true })
     window.removeEventListener('pagehide', this.handlePageHide)
     this.stopUISounds()
     for (const deck of this.decks.values()) {
@@ -293,12 +258,27 @@ class AudioManager {
   }
 
   private snapshot(): AudioSnapshot {
+    const page = this.enabled && this.unlocked ? getAudioPage(this.pageId) : null
+    const failed: string[] = []
+    let playing = false
+    let loading = false
+    for (const track of page?.tracks ?? []) {
+      const deck = this.decks.get(track.id)
+      if (!deck || deck.scale === 0) continue
+      if (deck.voices.every((voice) => voice.state === 'failed')) failed.push(track.label)
+      else if (deck.voices[deck.active]?.state === 'playing') playing = true
+      else loading = true
+    }
     return {
       pageId: this.pageId,
-      playingPage: this.playingPage,
+      playingPage: playing ? this.pageId : null,
       enabled: this.enabled,
       volume: this.volume,
-      unlocked: this.unlocked,
+      unlocked: this.unlocked && this.ctx?.state === 'running',
+      muted: this.muted,
+      mix: this.mix,
+      loading: this.enabled && (!!this.unlocking || loading),
+      error: this.contextError || (failed.length ? failed.join('、') + '加载失败' : ''),
     }
   }
 
@@ -309,28 +289,53 @@ class AudioManager {
 
   async unlock(): Promise<void> {
     if (!this.enabled || (this.unlocked && this.ctx?.state === 'running')) return
-    if (this.unlocking) return this.unlocking
+    if (this.unlocking) return
+    this.contextError = ''
+    let timeout: number | undefined
     try {
       this.ensureContext()
       const ctx = this.ctx
-      if (!ctx) return
-      const resuming = ctx
-        .resume()
-        .then(() => {
-          if (this.ctx !== ctx || ctx.state !== 'running' || this.unlocked) return
-          this.unlocked = true
-          const now = ctx.currentTime
-          this.master?.gain.setValueAtTime(this.enabled && !this.paused ? this.volume : 0, now)
-          if (this.enabled && !this.paused) this.applyTarget()
-          else this.emit()
-        })
-        .catch(() => undefined)
-      this.unlocking = resuming
-      await resuming
-      if (this.unlocking === resuming) this.unlocking = null
+      if (!ctx) throw new Error('AudioContext unavailable')
+      // Some browsers leave resume() pending when the user gesture is rejected.
+      this.unlocking = Promise.race([
+        ctx.resume(),
+        new Promise<void>((_, reject) => {
+          timeout = window.setTimeout(
+            () => reject(new Error('AudioContext timeout')),
+            LOAD_TIMEOUT_MS,
+          )
+        }),
+      ])
+      this.emit()
+      await this.unlocking
+      if (this.ctx !== ctx || !this.enabled) return
+      if (ctx.state !== 'running') throw new Error('AudioContext suspended')
+      this.unlocked = true
+      this.updateMaster()
+      this.applyTarget()
     } catch {
-      // A later click can retry if the browser disallows this activation.
+      this.unlocked = false
+      if (this.enabled) this.contextError = '浏览器无法开启声音，请检查播放权限'
+    } finally {
+      window.clearTimeout(timeout)
+      this.unlocking = null
+      this.emit()
     }
+  }
+
+  retry(): void {
+    if (!this.enabled) return
+    if (!this.ctx || !this.unlocked || this.ctx.state !== 'running') {
+      void this.unlock()
+      return
+    }
+    for (const track of getAudioPage(this.pageId)?.tracks ?? []) {
+      const deck = this.decks.get(track.id)
+      if (deck && deck.voices.every((voice) => voice.state === 'failed')) {
+        this.fadeInDeck(deck, this.ctx.currentTime)
+      }
+    }
+    this.emit()
   }
 
   private ensureContext(): void {
@@ -340,6 +345,7 @@ class AudioManager {
       (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
     if (!Ctor) return
     this.ctx = new Ctor()
+    this.ctx.onstatechange = () => this.emit()
     this.master = this.ctx.createGain()
     this.master.gain.value = 0
     this.master.connect(this.ctx.destination)
@@ -357,17 +363,11 @@ class AudioManager {
     for (const deck of this.decks.values()) {
       if (!targetTrackIds.has(deck.config.id)) this.fadeOutDeck(deck, now)
     }
-    if (!page) {
-      this.playingPage = null
-      this.emit()
-      return
-    }
-    for (const track of page.tracks) {
+    for (const track of page?.tracks ?? []) {
       const deck = this.ensureDeck(track)
+      deck.scale = track.control ? this.mix[track.control] : 1
       this.fadeInDeck(deck, now)
-      this.startLoopWatch(deck)
     }
-    this.playingPage = page.pageId
     this.emit()
   }
 
@@ -378,7 +378,7 @@ class AudioManager {
     const master = this.master
     if (!ctx || !master) throw new Error('audio context missing')
     const trackGain = ctx.createGain()
-    trackGain.gain.value = 0.0001
+    trackGain.gain.value = 0
     if (config.peakLimit !== undefined) {
       const limiter = ctx.createWaveShaper()
       limiter.curve = softPeakCurve(config.peakLimit)
@@ -433,7 +433,7 @@ class AudioManager {
     const el = document.createElement('audio')
     el.preload = 'auto'
     el.crossOrigin = 'anonymous'
-    el.loop = false
+    el.loop = true
     el.src = config.src
     el.volume = 1
     const source = ctx.createMediaElementSource(el)
@@ -441,7 +441,7 @@ class AudioManager {
     gain.gain.value = 0
     source.connect(gain)
     gain.connect(destination)
-    return { el, gain, live: false }
+    return { el, gain, state: 'idle', timeout: null }
   }
 
   private fadeInDeck(deck: Deck, now: number): void {
@@ -449,21 +449,21 @@ class AudioManager {
       window.clearTimeout(deck.stopTimer)
       deck.stopTimer = null
     }
-    const gain = deck.trackGain.gain
-    gain.cancelScheduledValues(now)
-    gain.setValueAtTime(Math.max(gain.value, 0.0001), now)
-    gain.linearRampToValueAtTime(deck.config.gain * deck.scale, now + PAGE_CROSSFADE_SECONDS)
-    if (deck.active < 0 || !deck.voices[deck.active]?.live) {
-      this.startVoice(deck, 0)
+    ramp(deck.trackGain.gain, deck.config.gain * deck.scale, now, PAGE_CROSSFADE_SECONDS)
+    if (deck.voices.every((voice) => voice.state === 'failed')) {
+      this.stopDeckVoices(deck)
+      for (const voice of deck.voices) voice.el.load()
+    }
+    if (deck.active < 0) {
+      deck.active = 0
+      deck.voices.forEach((voice, index) => this.startVoice(deck, voice, index))
+      this.startLoopWatch(deck)
     }
   }
 
   private fadeOutDeck(deck: Deck, now: number): void {
     if (deck.active < 0 || deck.stopTimer !== null) return
-    const gain = deck.trackGain.gain
-    gain.cancelScheduledValues(now)
-    gain.setValueAtTime(Math.max(gain.value, 0.0001), now)
-    gain.linearRampToValueAtTime(0.0001, now + PAGE_CROSSFADE_SECONDS)
+    ramp(deck.trackGain.gain, 0, now, PAGE_CROSSFADE_SECONDS)
     deck.stopTimer = window.setTimeout(
       () => {
         deck.stopTimer = null
@@ -473,32 +473,66 @@ class AudioManager {
     )
   }
 
-  private startVoice(deck: Deck, index: number): void {
-    const ctx = this.ctx
-    if (!ctx) return
-    const now = ctx.currentTime
-    deck.voices.forEach((voice, voiceIndex) => {
-      const offset = voiceIndex / deck.voices.length
-      const cue = deck.config.entrySeconds ?? 0
-      const seek = () => {
-        if (!voice.live) return
-        const duration = voice.el.duration
-        if (Number.isFinite(duration) && duration > 0) {
-          voice.el.currentTime = (duration * offset + cue) % duration
-        }
+  private startVoice(deck: Deck, voice: Voice, index: number): void {
+    const { el } = voice
+    const seek = () => {
+      const duration = el.duration
+      if (Number.isFinite(duration) && duration > 0) {
+        const cue = deck.config.entrySeconds ?? 0
+        el.currentTime = (duration * (index / deck.voices.length) + cue) % duration
       }
-      voice.el.loop = true
-      voice.live = true
-      if (Number.isFinite(voice.el.duration)) seek()
-      else voice.el.addEventListener('loadedmetadata', seek, { once: true })
-      const gain = voice.gain.gain
-      gain.cancelScheduledValues(now)
-      gain.setValueAtTime(0, now)
-      const promise = voice.el.play()
-      if (promise) promise.catch(() => undefined)
-    })
-    deck.voices[0].gain.gain.linearRampToValueAtTime(1, now + Math.min(1.2, PAGE_CROSSFADE_SECONDS))
-    deck.active = index
+    }
+    const fail = () => {
+      // A rejected play() may belong to a previous visit or an earlier retry.
+      if (el.onerror !== fail) return
+      this.stopVoice(voice)
+      voice.state = 'failed'
+      const otherIndex = 1 - index
+      const other = deck.voices[otherIndex]
+      if (other.state !== 'failed') {
+        // A single healthy voice can still use native looping.
+        deck.active = otherIndex
+        ramp(other.gain.gain, 1, this.ctx?.currentTime ?? 0, 0.1)
+      }
+      this.emit()
+    }
+    const waitForAudio = () => {
+      if (voice.timeout !== null) window.clearTimeout(voice.timeout)
+      voice.state = 'loading'
+      voice.timeout = window.setTimeout(fail, LOAD_TIMEOUT_MS)
+      this.emit()
+    }
+    el.onerror = fail
+    el.onwaiting = waitForAudio
+    el.onplaying = () => {
+      if (voice.timeout !== null) window.clearTimeout(voice.timeout)
+      voice.timeout = null
+      voice.state = 'playing'
+      this.emit()
+    }
+    waitForAudio()
+    if (el.error) el.load()
+    if (Number.isFinite(el.duration)) seek()
+    else el.onloadedmetadata = seek
+    voice.gain.gain.value = index === deck.active ? 1 : 0
+    try {
+      void el.play().catch(fail)
+    } catch {
+      fail()
+    }
+  }
+
+  private stopVoice(voice: Voice): void {
+    if (voice.timeout !== null) window.clearTimeout(voice.timeout)
+    voice.timeout = null
+    voice.el.onloadedmetadata = null
+    voice.el.onerror = null
+    voice.el.onwaiting = null
+    voice.el.onplaying = null
+    voice.el.pause()
+    voice.state = 'idle'
+    voice.gain.gain.cancelScheduledValues(0)
+    voice.gain.gain.value = 0
   }
 
   private stopDeckVoices(deck: Deck): void {
@@ -510,13 +544,7 @@ class AudioManager {
       window.clearTimeout(deck.switchTimer)
       deck.switchTimer = null
     }
-    for (const voice of deck.voices) {
-      voice.el.pause()
-      voice.live = false
-      const gain = voice.gain.gain
-      gain.cancelScheduledValues(0)
-      gain.setValueAtTime(0, this.ctx?.currentTime ?? 0)
-    }
+    for (const voice of deck.voices) this.stopVoice(voice)
     deck.active = -1
     deck.switching = false
   }
@@ -539,7 +567,7 @@ class AudioManager {
   private tickDeck(deck: Deck): void {
     if (!this.ctx || deck.active < 0 || deck.switching) return
     const voice = deck.voices[deck.active]
-    if (!voice?.live) return
+    if (deck.voices.some((item) => item.state !== 'playing')) return
     const duration = voice.el.duration
     if (!Number.isFinite(duration) || duration < LOOP_CROSSFADE_SECONDS * 3) return
     if (voice.el.currentTime < duration - LOOP_CROSSFADE_SECONDS) return

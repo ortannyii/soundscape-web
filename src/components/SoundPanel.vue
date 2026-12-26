@@ -1,16 +1,11 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, watch } from 'vue'
-import { X } from '@lucide/vue'
+import { Volume2, VolumeX, X } from '@lucide/vue'
 import { useAudioStore } from '../stores/audio'
 
 const audioStore = useAudioStore()
 
 const page = computed(() => audioStore.pageConfig)
-const mixNote = computed(() => {
-  if (audioStore.pageId === 'quiet-forest') return 'Rain 60% · Stream 40% · 双轨自然录音'
-  if (audioStore.pageId === 'arctic-cabin') return '真实壁炉录音 · 无背景音乐'
-  return '环境配乐 · 无缝循环'
-})
 
 function onKeydown(event: KeyboardEvent) {
   if (event.key === 'Escape') audioStore.setPanelOpen(false)
@@ -51,29 +46,43 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 
         <p class="sound-panel__scene">{{ page?.label ?? '当前页面无环境声' }}</p>
         <p class="sound-panel__sound">{{ page?.soundName ?? 'Silence' }}</p>
-        <p class="sound-panel__mix">{{ mixNote }}</p>
+        <div v-if="page" class="sound-panel__tracks">
+          <span v-for="track in page.tracks" :key="track.id">
+            {{ track.label }}
+            <template v-if="track.control">
+              {{ Math.round(audioStore.mix[track.control] * 100) }}%
+            </template>
+          </span>
+        </div>
 
         <div class="sound-panel__status" role="status">
           <span
             class="sound-panel__dot"
             :class="{
-              'is-on': audioStore.sounding,
-              'is-waiting':
-                audioStore.enabled && audioStore.volume > 0 && !audioStore.unlocked && page,
+              'is-on': audioStore.sounding && !audioStore.error,
+              'is-waiting': audioStore.error || audioStore.loading,
             }"
             aria-hidden="true"
           ></span>
           <span>{{ audioStore.statusText }}</span>
+          <button
+            v-if="audioStore.error"
+            type="button"
+            class="sound-panel__action"
+            @click="audioStore.retry()"
+          >
+            重试
+          </button>
         </div>
 
         <div class="sound-panel__row">
-          <span id="sound-enabled-label">Ambient Sound</span>
+          <span id="sound-enabled-label">环境声播放</span>
           <button
             type="button"
             role="switch"
             class="sound-switch"
-            :class="{ 'is-on': audioStore.enabled }"
-            :aria-checked="audioStore.enabled"
+            :class="{ 'is-on': audioStore.active }"
+            :aria-checked="audioStore.active"
             aria-labelledby="sound-enabled-label"
             @click="audioStore.toggleEnabled()"
           >
@@ -82,7 +91,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
         </div>
 
         <div class="sound-panel__row">
-          <span id="interface-sounds-label">Interface Sounds</span>
+          <span id="interface-sounds-label">界面音效</span>
           <button
             type="button"
             role="switch"
@@ -97,7 +106,17 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
         </div>
 
         <div class="sound-panel__row sound-panel__row--slider">
-          <label for="sound-volume">Master Volume</label>
+          <label for="sound-volume">主音量</label>
+          <button
+            type="button"
+            class="sound-panel__action"
+            :disabled="!audioStore.active"
+            @click="audioStore.toggleMuted()"
+          >
+            <VolumeX v-if="audioStore.muted" :size="16" aria-hidden="true" />
+            <Volume2 v-else :size="16" aria-hidden="true" />
+            {{ audioStore.muted ? '取消静音' : '静音' }}
+          </button>
           <span class="sound-panel__value" aria-hidden="true"
             >{{ Math.round(audioStore.volume * 100) }}%</span
           >
@@ -118,10 +137,39 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 </template>
 
 <style scoped>
+.sound-panel__tracks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-top: 10px;
+  color: #c7d9ce;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.sound-panel__action {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  padding: 4px 10px;
+  background: #baf1d615;
+  border: 1px solid #baf1d638;
+  border-radius: 16px;
+  color: #c8f7df;
+  white-space: nowrap;
+  font-size: 13px;
+}
+
+.sound-panel__action:disabled {
+  opacity: 0.5;
+}
+
 .sound-panel__backdrop {
   position: fixed;
   inset: 0;
-  z-index: 2;
+  z-index: 59;
 }
 
 .sound-panel {
@@ -196,12 +244,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
   font-weight: 500;
   letter-spacing: -0.01em;
   line-height: 1.15;
-}
-
-.sound-panel__mix {
-  margin: 6px 0 0;
-  font-size: 11px;
-  color: #aebbb49e;
 }
 
 .sound-panel__status {
@@ -280,7 +322,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 
 .sound-panel__row--slider {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: 1fr auto auto;
+  column-gap: 14px;
   row-gap: 10px;
 }
 

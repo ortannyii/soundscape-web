@@ -6,18 +6,35 @@ import SiteHeader from './components/SiteHeader.vue'
 import SoundPanel from './components/SoundPanel.vue'
 import { useAudioStore } from './stores/audio'
 import { useSceneStore } from './stores/scene'
+import { getSceneById } from './data/scenes'
 import { pageJourneyKey, type PageJourneyFrame } from './engines/pageJourney'
 
 const route = useRoute()
 const audioStore = useAudioStore()
 const sceneStore = useSceneStore()
 audioStore.initialize()
-const audioPageId = computed(() => {
-  if (route.name === 'home') return 'home'
-  if (route.name === 'explore') return sceneStore.currentSceneId
+const audioSelection = computed(() => {
+  if (route.name === 'home') return { id: 'home' }
+  if (
+    route.name === 'studio' &&
+    getSceneById(String(route.params.id))?.id !== sceneStore.currentSceneId
+  ) {
+    // The incoming studio applies its preset or saved work after the route transition.
+    return null
+  }
+  if (route.name === 'explore' || route.name === 'studio' || route.name === 'focus') {
+    const { rainIntensity, windIntensity } = sceneStore.settings
+    return { id: sceneStore.currentSceneId, settings: { rainIntensity, windIntensity } }
+  }
   return null
 })
-watch(audioPageId, (pageId) => audioStore.setPage(pageId), { immediate: true })
+watch(
+  audioSelection,
+  (selection) => audioStore.setPage(selection?.id ?? null, selection?.settings),
+  {
+    immediate: true,
+  },
+)
 const mainContent = ref<HTMLElement | null>(null)
 const pageTransition = ref<InstanceType<typeof PageTransition> | null>(null)
 const journeyFrame: Readonly<PageJourneyFrame> = {
