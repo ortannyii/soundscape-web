@@ -3,6 +3,26 @@ import { AudioLines, Bookmark, Volume2, VolumeX } from '@lucide/vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { useAudioStore } from '../stores/audio'
 
+import { useFocusStore } from '../stores/focus'
+import { getSceneById } from '../data/scenes'
+import { computed } from 'vue'
+import { Timer } from '@lucide/vue'
+
+const focus = useFocusStore()
+const studio = computed(() =>
+  route.name === 'studio' ? getSceneById(String(route.params.id)) : undefined,
+)
+function enterFocus() {
+  if (!studio.value || focus.timer) return
+  focus.prepare({
+    sceneId: studio.value.id,
+    settings: studio.value.defaultSettings,
+    minutes: focus.minutes,
+    goal: focus.goal,
+    pomodoro: focus.cycle,
+  })
+}
+
 const route = useRoute()
 const audioStore = useAudioStore()
 </script>
@@ -18,8 +38,18 @@ const audioStore = useAudioStore()
       </RouterLink>
 
       <div class="site-header__tools">
-        <nav class="site-nav" aria-label="主导航">
+        <nav class="site-nav" :class="{ 'studio-nav': studio }" aria-label="主导航">
           <RouterLink
+            v-if="studio"
+            class="studio-focus"
+            to="/focus"
+            :title="focus.timer ? '返回专注 · ' + focus.scene.title : '进入专注'"
+            @click="enterFocus"
+          >
+            <Timer :size="16" aria-hidden="true" />{{ focus.timer ? '返回专注' : '进入专注' }}
+          </RouterLink>
+          <RouterLink
+            v-else
             :to="{ name: 'explore' }"
             :class="[
               'site-nav__link',
@@ -57,3 +87,45 @@ const audioStore = useAudioStore()
     </div>
   </header>
 </template>
+
+<style scoped>
+.studio-focus {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 999px;
+  border: 1px solid #f5eff84d;
+  background: #100e1a59;
+  backdrop-filter: blur(10px);
+  color: #fff;
+  white-space: nowrap;
+  font-family: var(--font-display, 'Noto Serif SC', serif);
+}
+.studio-focus:hover {
+  background: #ffffff24;
+}
+@media (max-width: 600px) {
+  .site-header__tools:has(.studio-nav),
+  .studio-nav {
+    gap: 5px;
+  }
+  .studio-focus {
+    font-size: 14px;
+    padding: 0 10px;
+  }
+  .studio-focus svg {
+    display: none;
+  }
+}
+@media (max-width: 400px) {
+  .site-header__inner:has(.studio-nav) .wordmark {
+    font-size: 22px;
+  }
+  .site-header__inner:has(.studio-nav) .wordmark__icon {
+    display: none;
+  }
+}
+</style>

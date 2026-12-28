@@ -85,3 +85,16 @@
     min-height: 54px;
   }
 }
+
+:is(.focus-page, .focus-stats)
+  :is(.focus-top, h1, h2, .action, .mode-toggle, .scene, .tools, .goal-row) {
+  font-family: var(--font-display, 'Cormorant Garamond', 'Noto Serif SC', 'Songti SC', serif);
+  font-weight: 500;
+}
+:is(.focus-page, .focus-stats) .action {
+  border-radius: 999px;
+}
+:is(.focus-page, .focus-stats) :is(.digits, dd, time, .ongoing) {
+  font-family: Inter, 'Microsoft YaHei', sans-serif;
+  font-variant-numeric: tabular-nums;
+}
