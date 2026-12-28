@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { motionPreference as motionQuery } from '../../composables/motion'
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { getSceneById, scenes } from '../../data/scenes'
@@ -27,7 +28,6 @@ const light = ref<HTMLCanvasElement | null>(null)
 const journey = inject(pageJourneyKey, null)
 const titles = createTitleStage()
 provide(titleStageKey, titles)
-const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
 const reducedMotion = ref(motionQuery.matches)
 const progress = ref(0)
 /** Walking into the scene, on the way to the studio. */

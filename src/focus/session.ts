@@ -1,4 +1,5 @@
 import type { SceneSettings } from '../types/scene'
+import { copySettings, validSettings } from '../data/settings.ts'
 
 export interface FocusScene {
   sceneId: string
@@ -38,20 +39,12 @@ export const validMinutes = (value: number) => Number.isInteger(value) && value 
 export const validDailyGoal = (value: number) =>
   Number.isInteger(value) && value >= 1 && value <= 1440
 
-// Only keep the three normalized values. A studio slider must not mutate past sessions.
+// A studio edit must not mutate a past session.
 export function snapshotScene({ sceneId, workId, workName, settings }: FocusScene): FocusScene {
   const scene: FocusScene = { sceneId }
   if (typeof workId === 'string' && workId.trim()) scene.workId = workId.trim()
   if (typeof workName === 'string' && workName.trim()) scene.workName = workName.trim()
-  if (settings) {
-    const { rainIntensity, windIntensity, lightIntensity } = settings
-    if (
-      [rainIntensity, windIntensity, lightIntensity].every(
-        (n) => Number.isFinite(n) && n >= 0 && n <= 1,
-      )
-    )
-      scene.settings = { rainIntensity, windIntensity, lightIntensity }
-  }
+  if (validSettings(settings)) scene.settings = copySettings(settings)
   return scene
 }
 export const pomodoro = { rounds: 4, minutes: 25, rest: 5 }

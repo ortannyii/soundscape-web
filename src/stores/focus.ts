@@ -40,7 +40,9 @@ export const useFocusStore = defineStore('focus', () => {
   )
   const scene = computed(
     () =>
-      getSceneById(timer.value?.sceneId ?? completed.value?.sceneId ?? '') ?? scenes.currentScene,
+      getSceneById(
+        timer.value?.sceneId ?? completed.value?.sceneId ?? state.value.selection?.sceneId ?? '',
+      ) ?? scenes.currentScene,
   )
   const selection = computed(() => {
     const current = timer.value ?? completed.value ?? state.value.selection

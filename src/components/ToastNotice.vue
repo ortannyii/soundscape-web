@@ -33,8 +33,11 @@ onBeforeUnmount(() => window.clearTimeout(timer))
 .toast-notice {
   position: fixed;
   z-index: 90;
+  pointer-events: none;
+  overflow-wrap: anywhere;
+  width: max-content;
   left: 50%;
-  bottom: 34px;
+  top: max(90px, calc(70px + env(safe-area-inset-top)));
   translate: -50% 0;
   display: inline-flex;
   align-items: center;
@@ -74,7 +77,8 @@ onBeforeUnmount(() => window.clearTimeout(timer))
 
 @media (max-width: 720px) {
   .toast-notice {
-    bottom: 104px;
+    top: max(70px, calc(62px + env(safe-area-inset-top)));
+    padding: 8px 14px;
   }
 }
 </style>

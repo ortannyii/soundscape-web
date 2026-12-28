@@ -15,11 +15,12 @@ function resolveSceneId(id: string): string | undefined {
   return getSceneById(id)?.id
 }
 
-function readStoredWorks(): Work[] {
+function readStoredWorks() {
   try {
-    return parseWorks(localStorage.getItem(WORKS_STORAGE_KEY), resolveSceneId)
+    const raw = localStorage.getItem(WORKS_STORAGE_KEY)
+    return { works: parseWorks(raw, resolveSceneId), lastRaw: raw, storageFailed: false }
   } catch {
-    return []
+    return { works: [] as Work[], lastRaw: null, storageFailed: true }
   }
 }
 
@@ -37,18 +38,29 @@ export interface WorkInput {
 }
 
 export const useWorksStore = defineStore('works', {
-  state: () => ({
-    works: readStoredWorks(),
-    storageFailed: false,
-  }),
+  state: readStoredWorks,
   getters: {
     count: (state) => state.works.length,
     getWork: (state) => (id: string) => state.works.find((work) => work.id === id),
   },
   actions: {
+    refresh() {
+      // Don't discard in-memory edits when the browser rejected the last write.
+      if (this.storageFailed) return
+      try {
+        const raw = localStorage.getItem(WORKS_STORAGE_KEY)
+        if (raw === this.lastRaw) return
+        this.works = parseWorks(raw, resolveSceneId)
+        this.lastRaw = raw
+      } catch {
+        this.storageFailed = true
+      }
+    },
     persist(): boolean {
       try {
-        localStorage.setItem(WORKS_STORAGE_KEY, JSON.stringify(this.works))
+        const raw = JSON.stringify(this.works)
+        localStorage.setItem(WORKS_STORAGE_KEY, raw)
+        this.lastRaw = raw
         this.storageFailed = false
         return true
       } catch {
@@ -59,6 +71,7 @@ export const useWorksStore = defineStore('works', {
     createWork(input: WorkInput): Work | null {
       const scene = getSceneById(input.sceneId)
       if (!scene || workNameError(input.name) || !validSettings(input.settings)) return null
+      this.refresh()
       const now = Date.now()
       const work: Work = {
         id: createWorkId(),
@@ -73,6 +86,7 @@ export const useWorksStore = defineStore('works', {
       return work
     },
     updateWork(id: string, changes: { name?: string; settings?: SceneSettings }): Work | null {
+      this.refresh()
       const index = this.works.findIndex((work) => work.id === id)
       if (index < 0) return null
       const current = this.works[index]
@@ -92,6 +106,7 @@ export const useWorksStore = defineStore('works', {
       return updated
     },
     removeWork(id: string): boolean {
+      this.refresh()
       const index = this.works.findIndex((work) => work.id === id)
       if (index < 0) return false
       this.works.splice(index, 1)

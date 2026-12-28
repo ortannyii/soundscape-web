@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { Volume2, VolumeX, X } from '@lucide/vue'
+import { motionPreference, reduceMotion, systemReduced } from '../composables/motion'
 import { useAudioStore } from '../stores/audio'
 
 const audioStore = useAudioStore()
@@ -128,6 +129,22 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
             :aria-checked="audioStore.uiSoundsEnabled"
             aria-labelledby="interface-sounds-label"
             @click="audioStore.toggleUISounds()"
+          >
+            <span class="sound-switch__thumb"></span>
+          </button>
+        </div>
+
+        <div class="sound-panel__row">
+          <span id="motion-label">减少动态效果<small v-if="systemReduced"> · 跟随系统</small></span>
+          <button
+            type="button"
+            class="sound-switch"
+            :class="{ 'is-on': motionPreference.matches }"
+            :aria-checked="motionPreference.matches"
+            aria-labelledby="motion-label"
+            role="switch"
+            :disabled="systemReduced"
+            @click="reduceMotion(!motionPreference.matches)"
           >
             <span class="sound-switch__thumb"></span>
           </button>
@@ -308,8 +325,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-top: 18px;
-  padding-top: 16px;
+  margin-top: 14px;
+  padding-top: 13px;
   border-top: 1px solid rgba(236, 246, 240, 0.1);
   font-family: var(--font-display);
   font-size: 17px;
@@ -337,6 +354,14 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
   border-color: rgba(159, 232, 196, 0.55);
 }
 
+.sound-switch:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+#motion-label small {
+  font-size: 11px;
+  opacity: 0.75;
+}
 .sound-switch__thumb {
   position: absolute;
   top: 3px;

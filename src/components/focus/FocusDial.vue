@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { motionPreference } from '../../composables/motion'
 import { computed, ref, onMounted, onBeforeUnmount, watch } from 'vue'
 import { ChevronDown } from '@lucide/vue'
 import { gsap } from 'gsap'
@@ -26,7 +27,7 @@ watch(
       !canvas.value ||
       !dial.value ||
       document.hidden ||
-      matchMedia('(prefers-reduced-motion: reduce)').matches
+      motionPreference.matches
     )
       return
     bursting.value = true
@@ -43,6 +44,7 @@ watch(
 const dial = ref<HTMLElement>()
 let motion: gsap.MatchMedia | undefined
 onMounted(() => {
+  if (motionPreference.matches) return
   motion = gsap.matchMedia()
   motion.add(
     '(prefers-reduced-motion: no-preference)',

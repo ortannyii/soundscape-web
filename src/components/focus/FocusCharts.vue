@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { motionPreference as motion } from '../../composables/motion'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { use, graphic, type ECharts } from 'echarts/core'
 import { TooltipComponent } from 'echarts/components'
@@ -32,7 +33,6 @@ const trend = ref<HTMLDivElement>()
 const pie = ref<HTMLDivElement>()
 let lineChart: ECharts | undefined
 let circleChart: ECharts | undefined
-const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
 const label = { color: '#bccac9', fontSize: 11 }
 const tip = {
   confine: true,

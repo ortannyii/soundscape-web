@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { motionPreference as motion } from '../composables/motion'
 import { onMounted, onUnmounted, ref } from 'vue'
 import { createArborCanopy, type CanopyFrame } from '../effects/arborCanopy'
 import { createDriftingPetals } from '../effects/driftingPetals'
@@ -24,7 +25,6 @@ onMounted(() => {
   const hero = surface?.parentElement
   if (!surface || !hero || !canopyElement || !petalsElement) return
 
-  const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
   const petals = createDriftingPetals(petalsElement)
   const cursor = createCursorController()
   let canopy = createArborCanopy(canopyElement)
@@ -177,7 +177,10 @@ onMounted(() => {
   function addRipple(event: MouseEvent) {
     if ((props.journey?.time ?? -1) >= 0) return
     // Keyboard activation carries no coordinates, so use the element centre.
-    const target = event.detail === 0 && event.target instanceof Element ? event.target.getBoundingClientRect() : null
+    const target =
+      event.detail === 0 && event.target instanceof Element
+        ? event.target.getBoundingClientRect()
+        : null
     const clientX = target ? target.left + target.width / 2 : event.clientX
     const clientY = target ? target.top + target.height / 2 : event.clientY
     cursor.addRipple(

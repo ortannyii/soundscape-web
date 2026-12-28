@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { motionPreference } from '../composables/motion'
 import gsap from 'gsap'
 import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { loadRouteLocation, useRouter } from 'vue-router'
@@ -352,7 +353,7 @@ function start(hero: HTMLElement, button: HTMLElement) {
   current = run
   sound.play('home-tap')
   active.value = true
-  reducedMotion.value = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  reducedMotion.value = motionPreference.matches
   armFailsafe(run)
   void animate(run, hero, button).catch(() => {
     if (current !== run) return

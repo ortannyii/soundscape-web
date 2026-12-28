@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { defaultScene, getSceneById } from '../data/scenes'
-import type { SceneSettings, SceneTheme } from '../types/scene'
-import { clampSetting } from '../works/works'
+import type { SceneIntensities, ScenePeriod, SceneSettings, SceneTheme } from '../types/scene'
+import { clampSetting, copySettings, originalPeriod } from '../data/settings'
 
 export type SceneDirection = -1 | 1
 
@@ -36,14 +36,6 @@ function saveCurrentSceneId(id: string) {
 function defaultSettingsFor(sceneId: string): SceneSettings {
   const scene = getSceneById(sceneId) ?? defaultScene
   return { ...scene.defaultSettings }
-}
-
-function copySettings(settings: SceneSettings): SceneSettings {
-  return {
-    rainIntensity: clampSetting(settings.rainIntensity),
-    windIntensity: clampSetting(settings.windIntensity),
-    lightIntensity: clampSetting(settings.lightIntensity),
-  }
 }
 
 function applySelection(state: SceneState, sceneId: string) {
@@ -107,9 +99,14 @@ export const useSceneStore = defineStore('scene', {
       applySelection(this, scene.id)
     },
 
-    setSetting(key: keyof SceneSettings, value: number) {
+    setSetting(key: keyof SceneIntensities, value: number) {
       if (!Number.isFinite(value)) return
       this.settings[key] = clampSetting(value)
+    },
+
+    setPeriod(period: ScenePeriod) {
+      if (period === originalPeriod(this.currentSceneId)) delete this.settings.period
+      else this.settings.period = period
     },
 
     applySettings(settings: SceneSettings) {

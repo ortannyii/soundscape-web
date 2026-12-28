@@ -1,6 +1,6 @@
 {
   "name": "soundscape",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -10,6 +10,7 @@
     "dev": "vite",
     "build": "npm run check && vite build",
     "preview": "vite preview",
+    "local": "node tools/serve-local.mjs",
     "check": "vue-tsc --noEmit",
     "lint": "eslint .",
     "test": "node --experimental-strip-types --test",

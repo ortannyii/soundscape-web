@@ -1,10 +1,16 @@
 export type SceneCategory = 'urban' | 'cozy' | 'nature'
 
 /** Intensities are normalized to the inclusive range [0, 1]. */
-export interface SceneSettings {
+export interface SceneIntensities {
   rainIntensity: number
   windIntensity: number
   lightIntensity: number
+}
+
+export type ScenePeriod = 'dawn' | 'dusk' | 'night'
+
+export interface SceneSettings extends SceneIntensities {
+  period?: ScenePeriod
 }
 
 export interface SceneTheme {

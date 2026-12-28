@@ -1,4 +1,5 @@
-import type { SceneSettings } from '../types/scene'
+import { readSettings } from '../data/settings.ts'
+export { clampSetting, copySettings, validSettings } from '../data/settings.ts'
 import type { Work } from '../types/work'
 
 export const WORKS_STORAGE_KEY = 'soundscape:works:v1'
@@ -12,13 +13,6 @@ export interface WorkQuery {
   sort?: WorkSort
 }
 
-const settingKeys = ['rainIntensity', 'windIntensity', 'lightIntensity'] as const
-
-export function clampSetting(value: number): number {
-  if (!Number.isFinite(value)) return 0
-  return Math.min(1, Math.max(0, value))
-}
-
 export function cleanWorkName(value: string): string {
   return value.trim().replace(/\s+/g, ' ')
 }
@@ -28,35 +22,6 @@ export function workNameError(value: string): string | null {
   if (!name) return '请填写作品名称'
   if (name.length > WORK_NAME_LIMIT) return `作品名称不能超过 ${WORK_NAME_LIMIT} 个字`
   return null
-}
-
-export function copySettings(settings: SceneSettings): SceneSettings {
-  return {
-    rainIntensity: settings.rainIntensity,
-    windIntensity: settings.windIntensity,
-    lightIntensity: settings.lightIntensity,
-  }
-}
-
-export function validSettings(value: unknown): value is SceneSettings {
-  if (!value || typeof value !== 'object') return false
-  const candidate = value as Record<string, unknown>
-  return settingKeys.every((key) => {
-    const number = candidate[key]
-    return typeof number === 'number' && Number.isFinite(number) && number >= 0 && number <= 1
-  })
-}
-
-function readSettings(value: unknown): SceneSettings | null {
-  if (!value || typeof value !== 'object') return null
-  const candidate = value as Record<string, unknown>
-  const result: Partial<Record<keyof SceneSettings, number>> = {}
-  for (const key of settingKeys) {
-    const number = candidate[key]
-    if (typeof number !== 'number' || !Number.isFinite(number)) return null
-    result[key] = clampSetting(number)
-  }
-  return result as SceneSettings
 }
 
 function readTime(value: unknown): number | null {

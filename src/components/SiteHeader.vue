@@ -2,36 +2,17 @@
 import { AudioLines, Bookmark, Compass, LibraryBig, Timer, Volume2, VolumeX } from '@lucide/vue'
 import { computed } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
+import SessionLink from './focus/SessionLink.vue'
 import { getSceneById } from '../data/scenes'
 import { useAudioStore } from '../stores/audio'
-import { useFocusStore } from '../stores/focus'
-import { useSceneStore } from '../stores/scene'
-import { useWorksStore } from '../stores/works'
+import { useFocusEntry } from '../composables/useFocusEntry'
 
 const route = useRoute()
 const audioStore = useAudioStore()
-const sceneStore = useSceneStore()
-const works = useWorksStore()
-const focus = useFocusStore()
+const { focus, enterFromScene } = useFocusEntry()
 const studio = computed(() =>
   route.name === 'studio' ? getSceneById(String(route.params.id)) : undefined,
 )
-function enterFocus(event: MouseEvent) {
-  if (event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
-  if (!studio.value || focus.timer) return
-  const work = sceneStore.activeWorkId ? works.getWork(sceneStore.activeWorkId) : undefined
-  const ready =
-    sceneStore.currentSceneId === studio.value.id && (!work || work.sceneId === studio.value.id)
-  focus.prepare({
-    sceneId: studio.value.id,
-    settings: ready ? sceneStore.settings : studio.value.defaultSettings,
-    workId: ready ? work?.id : undefined,
-    workName: ready ? work?.name : undefined,
-    minutes: focus.minutes,
-    goal: focus.goal,
-    pomodoro: focus.cycle,
-  })
-}
 </script>
 
 <template>
@@ -47,20 +28,21 @@ function enterFocus(event: MouseEvent) {
   >
     <div class="site-header__inner container">
       <RouterLink :to="{ name: 'home' }" class="wordmark" aria-label="SoundScape 声境首页">
-        <span v-if="route.name !== 'home'" class="wordmark__icon" aria-hidden="true">
+        <span v-if="route.name !== 'home' || focus.timer" class="wordmark__icon" aria-hidden="true">
           <AudioLines :size="19" />
         </span>
         <span class="wordmark__name">SoundScape</span>
       </RouterLink>
 
       <div class="site-header__tools">
+        <SessionLink v-if="!studio" />
         <nav class="site-nav" :class="{ 'studio-nav': studio }" aria-label="主导航">
           <RouterLink
             v-if="studio"
             class="studio-focus"
             to="/focus"
             :title="focus.timer ? '返回专注 · ' + focus.scene.title : '进入专注'"
-            @click="enterFocus"
+            @click="enterFromScene($event, studio)"
           >
             <Timer :size="16" aria-hidden="true" />{{ focus.timer ? '返回专注' : '进入专注' }}
           </RouterLink>
@@ -156,6 +138,25 @@ function enterFocus(event: MouseEvent) {
   }
   .site-header__inner:has(.studio-nav) .wordmark__icon {
     display: none;
+  }
+}
+.site-header--home .wordmark__icon {
+  display: none;
+}
+@media (max-width: 1040px) {
+  .site-header__inner:has(.session-link) .site-audio span {
+    display: none;
+  }
+}
+@media (max-width: 480px) {
+  .site-header__inner:has(.session-link) .wordmark__name {
+    display: none;
+  }
+  .site-header__inner:has(.session-link) .wordmark__icon {
+    display: grid;
+  }
+  .site-header__tools:has(.session-link) {
+    gap: 5px;
   }
 }
 </style>

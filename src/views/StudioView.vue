@@ -11,6 +11,9 @@ import SceneTitle from '../components/SceneTitle.vue'
 import SceneCanvas from '../components/studio/SceneCanvas.vue'
 import SettingPearls from '../components/studio/SettingPearls.vue'
 import { getSceneById } from '../data/scenes'
+import { periodLabel, sameSettings } from '../data/settings'
+import { writeDraft } from '../works/drafts'
+import type { Work } from '../types/work'
 import { createTitleStage, titleStageKey } from '../effects/title/titleStage'
 import { useSceneStore } from '../stores/scene'
 import { useWorksStore } from '../stores/works'
@@ -28,7 +31,9 @@ const works = useWorksStore()
 const { notice, notify } = useNotice()
 
 const scene = computed(() => getSceneById(props.id))
-const saving = ref(false)
+const saving = ref<'create' | 'update' | 'copy' | null>(null)
+const newerWork = ref(false)
+let target: Work | undefined
 const activeWork = computed(() =>
   sceneStore.activeWorkId ? works.getWork(sceneStore.activeWorkId) : undefined,
 )
@@ -75,6 +80,42 @@ function syncStudio() {
 
 watch([() => props.id, () => route.query.work], syncStudio, { immediate: true })
 
+// Reconcile a saved work changed in another tab without replacing a local edit.
+watch(activeWork, (next, previous) => {
+  if (route.name !== 'studio' || !previous || previous.id !== sceneStore.activeWorkId) {
+    newerWork.value = false
+    return
+  }
+  if (!next) {
+    if (saving.value === 'update') saving.value = null
+    sceneStore.clearWork()
+    writeDraft(previous.sceneId, previous.id, null)
+    writeDraft(previous.sceneId, null, sceneStore.settings)
+    void router.replace({ name: 'studio', params: { id: previous.sceneId } })
+    notify('原作品已在其他页面删除，当前调整仍可另存。')
+    newerWork.value = false
+    return
+  }
+  if (sameSettings(next.settings, sceneStore.settings)) {
+    newerWork.value = false
+  } else if (!sameSettings(next.settings, previous.settings)) {
+    if (sameSettings(previous.settings, sceneStore.settings)) {
+      sceneStore.loadWork(next.id, next.settings)
+      notify('已同步其他页面保存的参数。')
+    } else {
+      newerWork.value = true
+      notify('其他页面已更新原作品，当前调整可另存为新作品。')
+    }
+  }
+})
+
+function loadLatest() {
+  if (!activeWork.value) return
+  sceneStore.loadWork(activeWork.value.id, activeWork.value.settings)
+  writeDraft(activeWork.value.sceneId, activeWork.value.id, null)
+  newerWork.value = false
+}
+
 const saveSummary = computed(() => {
   const preset = scene.value
   if (!preset) return ''
@@ -82,24 +123,48 @@ const saveSummary = computed(() => {
   const wind = Math.round(sceneStore.settings.windIntensity * 100)
   const light = Math.round(sceneStore.settings.lightIntensity * 100)
   const rainLabel = preset.visualConfig.effect === 'snow' ? '降雪' : '降雨'
-  return `${preset.title} · ${rainLabel} ${rain}% · 风力 ${wind}% · 光照 ${light}%`
+  return `${preset.title} · ${periodLabel(preset.id, sceneStore.settings)} · ${rainLabel} ${rain}% · 风力 ${wind}% · 光照 ${light}%`
 })
 
-const saveHeading = computed(() => (activeWork.value ? '保存修改' : '保存作品'))
-const saveConfirmText = computed(() => (activeWork.value ? '更新作品' : '保存作品'))
+const saveHeading = computed(() =>
+  saving.value === 'copy' ? '另存为新作品' : saving.value === 'update' ? '保存修改' : '保存作品',
+)
+const saveConfirmText = computed(() => (saving.value === 'update' ? '更新作品' : '保存作品'))
+const initialName = computed(() => {
+  const name = target?.name ?? ''
+  if (saving.value !== 'copy') return name
+  // Avoid cutting a surrogate pair in the middle of a long name.
+  const prefix = name
+    .slice(0, 25)
+    .replace(/[\uD800-\uDBFF]$/, '')
+    .trimEnd()
+  return prefix + ' · 副本'
+})
 
-function openSaveDialog() {
-  saving.value = true
+function openSaveDialog(asCopy: boolean) {
+  target = activeWork.value
+  saving.value = !target ? 'create' : asCopy || newerWork.value ? 'copy' : 'update'
 }
 
 function saveWork(name: string) {
   const preset = scene.value
-  if (!preset) return
+  if (!preset || !saving.value) return
 
-  const current = sceneStore.activeWorkId ? works.getWork(sceneStore.activeWorkId) : undefined
-  if (current) {
+  if (saving.value === 'update' && target) {
+    works.refresh()
+    const current = works.getWork(target.id)
+    if (
+      !current ||
+      current.name !== target.name ||
+      !sameSettings(current.settings, target.settings)
+    ) {
+      saving.value = null
+      notify('原作品已变化，请核对最新版本后再保存。', 'error')
+      return
+    }
     const updated = works.updateWork(current.id, { name, settings: sceneStore.settings })
-    saving.value = false
+    saving.value = null
+    if (updated && !works.storageFailed) writeDraft(preset.id, current.id, null)
     if (!updated) {
       notify('保存失败，请稍后再试。', 'error')
     } else if (works.storageFailed) {
@@ -112,13 +177,14 @@ function saveWork(name: string) {
 
   const created = works.createWork({ name, sceneId: preset.id, settings: sceneStore.settings })
   if (!created) {
-    saving.value = false
+    saving.value = null
     notify('保存失败，请稍后再试。', 'error')
     return
   }
 
+  if (!works.storageFailed) writeDraft(preset.id, sceneStore.activeWorkId, null)
   sceneStore.loadWork(created.id, created.settings)
-  saving.value = false
+  saving.value = null
   if (works.storageFailed) {
     notify('作品已保存，但浏览器存储不可用，刷新后可能丢失。', 'error')
   } else {
@@ -169,7 +235,7 @@ onBeforeUnmount(() => titles.dispose())
             :settings="sceneStore.settings"
             :snow="scene.visualConfig.effect === 'snow'"
           />
-          <StudioControls @save="openSaveDialog" />
+          <StudioControls :newer-work="newerWork" @save="openSaveDialog" @reload="loadLatest" />
         </div>
       </div>
     </div>
@@ -178,10 +244,10 @@ onBeforeUnmount(() => titles.dispose())
       v-if="saving"
       :heading="saveHeading"
       :hint="saveSummary"
-      :initial-name="activeWork?.name ?? ''"
+      :initial-name="initialName"
       :confirm-text="saveConfirmText"
       @submit="saveWork"
-      @close="saving = false"
+      @close="saving = null"
     />
     <ToastNotice
       v-if="notice"
@@ -256,7 +322,7 @@ onBeforeUnmount(() => titles.dispose())
     min-height: 60px;
   }
 }
-@media (max-height: 690px) and (min-width: 721px) {
+@media (max-height: 750px) and (min-width: 721px) {
   .studio-page__inner {
     padding: 78px 0 16px;
   }
@@ -266,6 +332,17 @@ onBeforeUnmount(() => titles.dispose())
   }
   .studio-page__back {
     z-index: 1;
+  }
+}
+@media (max-height: 615px) and (min-width: 721px) {
+  .studio-mixer {
+    gap: 8px;
+  }
+  .studio-mixer :deep(.glass-pearl) {
+    width: 34px;
+  }
+  .studio-mixer :deep(.setting-pearls > div) {
+    row-gap: 0;
   }
 }
 @media (max-height: 564px) and (orientation: landscape) {

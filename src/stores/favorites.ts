@@ -1,11 +1,11 @@
 import { defineStore } from 'pinia'
 import { getSceneById } from '../data/scenes'
 
-const storageKey = 'soundscape:favorites:v1'
+export const FAVORITES_KEY = 'soundscape:favorites:v1'
 
 function readFavorites(): string[] {
   try {
-    const storedIds: unknown = JSON.parse(localStorage.getItem(storageKey) ?? '[]')
+    const storedIds: unknown = JSON.parse(localStorage.getItem(FAVORITES_KEY) ?? '[]')
     if (Array.isArray(storedIds)) {
       const sceneIds = storedIds.flatMap((id: unknown) => {
         const scene = typeof id === 'string' ? getSceneById(id) : undefined
@@ -20,10 +20,14 @@ function readFavorites(): string[] {
 }
 
 export const useFavoritesStore = defineStore('scene-favorites', {
-  state: () => ({ ids: readFavorites() }),
+  state: () => ({ ids: readFavorites(), storageFailed: false }),
 
   actions: {
+    refresh() {
+      if (!this.storageFailed) this.ids = readFavorites()
+    },
     toggle(id: string) {
+      this.refresh()
       const scene = getSceneById(id)
       if (!scene) return
       const index = this.ids.indexOf(scene.id)
@@ -34,9 +38,10 @@ export const useFavoritesStore = defineStore('scene-favorites', {
       }
 
       try {
-        localStorage.setItem(storageKey, JSON.stringify(this.ids))
+        localStorage.setItem(FAVORITES_KEY, JSON.stringify(this.ids))
+        this.storageFailed = false
       } catch {
-        // Favorites remain available for the current session.
+        this.storageFailed = true
       }
     },
   },

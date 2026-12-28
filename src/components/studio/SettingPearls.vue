@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { motionPreference as reducedMotion } from '../../composables/motion'
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { pearlPainters } from '../../effects/studio/pearls'
 import type { SceneSettings } from '../../types/scene'
@@ -7,7 +8,7 @@ import type { SceneSettings } from '../../types/scene'
 const props = defineProps<{ settings: Readonly<SceneSettings>; snow?: boolean }>()
 
 const names = { rainIntensity: '雨', windIntensity: '风', lightIntensity: '光' } as const
-const keys = Object.keys(names) as (keyof SceneSettings)[]
+const keys = Object.keys(names) as (keyof typeof names)[]
 /** What a scene has none of is left out. */
 const present = computed(() => keys.filter((key) => props.settings[key] > 0))
 /** Seconds for a pearl to cover most of the way to a new value. */
@@ -15,7 +16,6 @@ const FOLLOW_SECONDS = 0.45
 
 const canvases = ref<HTMLCanvasElement[]>([])
 const amounts = reactive<SceneSettings>({ rainIntensity: 0, windIntensity: 0, lightIntensity: 0 })
-const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
 let travel = 0
 let time = 0
 let previous: number | undefined

@@ -1,4 +1,4 @@
-import type { SceneSettings } from '../../types/scene'
+import type { SceneIntensities } from '../../types/scene'
 import { hash, mod } from './atmosphere'
 
 /** What a pearl shows: `travel` is how far its wind has blown, see atmosphere.ts. */
@@ -129,7 +129,7 @@ const paintLight: Painter = (context, { amount, time }) => {
 }
 
 /** Each draws into a circle with radius 1 around the origin. */
-export const pearlPainters: Readonly<Record<keyof SceneSettings, Painter>> = {
+export const pearlPainters: Readonly<Record<keyof SceneIntensities, Painter>> = {
   rainIntensity: paintRain,
   windIntensity: paintWind,
   lightIntensity: paintLight,

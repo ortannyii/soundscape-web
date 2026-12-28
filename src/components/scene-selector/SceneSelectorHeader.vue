@@ -11,6 +11,8 @@ import {
 } from '@lucide/vue'
 import { ref } from 'vue'
 import { RouterLink } from 'vue-router'
+import SessionLink from '../focus/SessionLink.vue'
+import { useFocusEntry } from '../../composables/useFocusEntry'
 
 defineProps<{
   studioRoute: string
@@ -28,6 +30,12 @@ function closeMenu() {
     menu.value.open = false
     if (focusWasInMenu) menu.value.querySelector('summary')?.focus()
   }
+}
+
+const { enterFromScene } = useFocusEntry()
+function enterFocus(event: MouseEvent) {
+  closeMenu()
+  enterFromScene(event)
 }
 
 defineExpose({ closeMenu })
@@ -48,6 +56,7 @@ defineExpose({ closeMenu })
     </nav>
 
     <div class="selector-header__tools">
+      <SessionLink />
       <button
         type="button"
         class="selector-audio"
@@ -75,7 +84,7 @@ defineExpose({ closeMenu })
           <RouterLink :to="{ name: 'collection' }" @click="closeMenu">
             <UserRound :size="17" aria-hidden="true" /> 我的声境
           </RouterLink>
-          <RouterLink :to="{ name: 'focus' }" @click="closeMenu"
+          <RouterLink :to="{ name: 'focus' }" @click="enterFocus"
             ><Timer :size="17" aria-hidden="true" />专注模式</RouterLink
           >
           <RouterLink :to="{ name: 'analytics' }" @click="closeMenu"

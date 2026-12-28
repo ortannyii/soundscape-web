@@ -479,6 +479,7 @@
   animation: pearl-halo 5.5s ease-in-out infinite;
 }
 .selector-enter__label {
+  white-space: nowrap;
   transition:
     transform 520ms cubic-bezier(0.22, 1, 0.36, 1),
     color 300ms ease;
@@ -578,6 +579,25 @@
   }
 }
 
+@media (max-width: 1140px) {
+  .selector-header:has(.session-link) .selector-audio > span {
+    display: none;
+  }
+}
+@media (max-width: 820px) {
+  .selector-header:has(.session-link) {
+    grid-template-columns: 1fr auto;
+  }
+  .selector-header:has(.session-link) .selector-header__nav {
+    display: none;
+  }
+}
+@media (max-width: 440px) {
+  .selector-header:has(.session-link) .selector-logo span:last-child {
+    display: none;
+  }
+}
+
 @media (max-width: 640px) {
   .scene-selector {
     min-height: max(420px, 100svh);
@@ -641,7 +661,11 @@
     --selector-gutter: 14px;
   }
   .selector-footer {
-    gap: 14px;
+    grid-template-columns: auto 1fr auto;
+    gap: 8px;
+  }
+  .selector-enter {
+    justify-content: center;
   }
   .selector-pearls {
     gap: 8px;
@@ -656,8 +680,27 @@
   }
 }
 
+@media (max-width: 340px) {
+  .selector-pearl {
+    width: 32px;
+  }
+  .selector-enter {
+    --orb-size: 48px;
+    gap: 6px;
+    font-size: 14px;
+  }
+  .selector-pearls {
+    gap: 7px;
+  }
+}
 /* A phone lying on its side. */
 @media (max-height: 480px) and (min-aspect-ratio: 4/3) {
+  .scene-selector {
+    min-height: 100svh;
+  }
+  .selector-scene-title {
+    font-size: min(13vw, 23svh);
+  }
   .selector-header {
     min-height: 62px;
   }

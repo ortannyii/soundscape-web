@@ -1,13 +1,30 @@
 <script setup lang="ts">
-import { ChevronUp, CloudRain, CloudSnow, RotateCcw, Save, Sun, Wind } from '@lucide/vue'
-import { computed, ref } from 'vue'
+import {
+  ChevronUp,
+  CloudRain,
+  CloudSnow,
+  RotateCcw,
+  Save,
+  Sun,
+  Wind,
+  Sunrise,
+  Sunset,
+  MoonStar,
+  CopyPlus,
+  X,
+} from '@lucide/vue'
+import { computed, ref, shallowRef, watch } from 'vue'
 import { useSceneStore } from '../../stores/scene'
 import { useWorksStore } from '../../stores/works'
-import type { SceneSettings } from '../../types/scene'
+import { originalPeriod, periods, sameSettings } from '../../data/settings'
+import { readDraft, writeDraft } from '../../works/drafts'
+import type { SceneIntensities, ScenePeriod, SceneSettings } from '../../types/scene'
 
-type SettingKey = keyof SceneSettings
+type SettingKey = keyof SceneIntensities
+const periodIcons = { dawn: Sunrise, dusk: Sunset, night: MoonStar }
 
-const emit = defineEmits<{ save: [] }>()
+defineProps<{ newerWork: boolean }>()
+const emit = defineEmits<{ save: [asCopy: boolean]; reload: [] }>()
 
 const sceneStore = useSceneStore()
 const works = useWorksStore()
@@ -25,18 +42,42 @@ const activeWork = computed(() =>
   sceneStore.activeWorkId ? works.getWork(sceneStore.activeWorkId) : undefined,
 )
 
-function equals(a: SceneSettings, b: SceneSettings) {
-  return (
-    a.rainIntensity === b.rainIntensity &&
-    a.windIntensity === b.windIntensity &&
-    a.lightIntensity === b.lightIntensity
+const period = computed(() => settings.value.period ?? originalPeriod(scene.value.id))
+const isDefault = computed(() => sameSettings(settings.value, scene.value.defaultSettings))
+const dirty = computed(() =>
+  activeWork.value ? !sameSettings(settings.value, activeWork.value.settings) : !isDefault.value,
+)
+const pendingDraft = shallowRef<SceneSettings | null>(null)
+const draftError = ref(false)
+const canRestore = computed(
+  () => !dirty.value && pendingDraft.value && !sameSettings(pendingDraft.value, settings.value),
+)
+watch(
+  [() => scene.value.id, () => sceneStore.activeWorkId],
+  ([id, work]) => {
+    pendingDraft.value = readDraft(id, work)
+    draftError.value = false
+  },
+  { immediate: true },
+)
+
+function rememberEdit() {
+  pendingDraft.value = null
+  draftError.value = !writeDraft(
+    scene.value.id,
+    sceneStore.activeWorkId,
+    dirty.value ? settings.value : null,
   )
 }
-
-const isDefault = computed(() => equals(settings.value, scene.value.defaultSettings))
-const dirty = computed(() =>
-  activeWork.value ? !equals(settings.value, activeWork.value.settings) : !isDefault.value,
-)
+function restoreDraft() {
+  if (pendingDraft.value) sceneStore.applySettings(pendingDraft.value)
+  rememberEdit()
+}
+function setPeriod(value: ScenePeriod) {
+  if (period.value === value) return
+  sceneStore.setPeriod(value)
+  rememberEdit()
+}
 
 function labelFor(field: { key: SettingKey; label: string }) {
   if (field.key === 'rainIntensity' && scene.value.visualConfig.effect === 'snow') return '降雪强度'
@@ -57,10 +98,12 @@ function percent(key: SettingKey) {
 function onInput(key: SettingKey, event: Event) {
   const input = event.target as HTMLInputElement
   sceneStore.setSetting(key, Number(input.value) / 100)
+  rememberEdit()
 }
 
 function reset() {
   sceneStore.resetSettings()
+  rememberEdit()
 }
 </script>
 
@@ -74,7 +117,9 @@ function reset() {
     <header class="studio-controls__head">
       <div class="studio-controls__heading">
         <p class="studio-controls__eyebrow">Atmosphere Mixer</p>
-        <h2 id="studio-controls-title">场景调节</h2>
+        <h2 id="studio-controls-title">
+          场景调节<small v-if="canRestore && !expanded">有草稿</small>
+        </h2>
       </div>
       <button
         type="button"
@@ -89,6 +134,18 @@ function reset() {
     </header>
 
     <div id="studio-controls-body" class="studio-controls__body">
+      <div class="period-switch" role="group" aria-label="场景时段">
+        <button
+          v-for="item in periods"
+          :key="item.value"
+          type="button"
+          :aria-pressed="period === item.value"
+          @click="setPeriod(item.value)"
+        >
+          <component :is="periodIcons[item.value]" :size="15" aria-hidden="true" />
+          {{ item.label }}
+        </button>
+      </div>
       <div class="studio-controls__fields">
         <label v-for="field in fields" :key="field.key" class="studio-slider">
           <span class="studio-slider__head">
@@ -124,15 +181,39 @@ function reset() {
         >
           <RotateCcw :size="15" aria-hidden="true" /> 恢复默认
         </button>
-        <button type="button" class="primary-button studio-controls__save" @click="emit('save')">
+        <button
+          v-if="activeWork && !newerWork"
+          type="button"
+          class="secondary-button studio-controls__copy"
+          @click="emit('save', true)"
+        >
+          <CopyPlus :size="15" aria-hidden="true" />另存为
+        </button>
+        <button
+          type="button"
+          class="primary-button studio-controls__save"
+          @click="emit('save', false)"
+        >
           <Save :size="16" aria-hidden="true" />
-          {{ activeWork ? '保存修改' : '保存作品' }}
+          {{ newerWork ? '另存为' : activeWork ? '保存修改' : '保存作品' }}
         </button>
       </div>
 
-      <p class="studio-controls__note">
+      <div v-if="newerWork" class="studio-controls__note recovery">
+        <span>原作品已在其他页面更新</span>
+        <button type="button" @click="emit('reload')">载入新版</button>
+      </div>
+      <div v-else-if="canRestore" class="studio-controls__note recovery">
+        <span>上次调整尚未保存</span>
+        <button type="button" @click="restoreDraft">恢复草稿</button>
+        <button type="button" aria-label="丢弃草稿" title="丢弃草稿" @click="rememberEdit">
+          <X :size="16" />
+        </button>
+      </div>
+      <p v-else class="studio-controls__note">
         <span class="studio-controls__dot" :class="{ 'is-dirty': dirty }" aria-hidden="true"></span>
-        <span v-if="activeWork && dirty">《{{ activeWork.name }}》有未保存的更改</span>
+        <span v-if="draftError">草稿暂时无法保留，刷新前请保存作品。</span>
+        <span v-else-if="activeWork && dirty">《{{ activeWork.name }}》有未保存的更改</span>
         <span v-else-if="activeWork">正在编辑《{{ activeWork.name }}》</span>
         <span v-else-if="dirty">参数已调整，尚未保存</span>
         <span v-else>保存后可在「我的声境」中重新打开</span>
@@ -194,6 +275,59 @@ function reset() {
   transition: transform 220ms ease;
 }
 
+.studio-controls__heading h2 small {
+  display: none;
+  margin-left: 12px;
+  color: var(--scene-accent);
+  font-size: 12px;
+  vertical-align: middle;
+}
+.period-switch {
+  display: flex;
+  gap: 3px;
+  margin-top: 14px;
+  padding: 3px;
+  border: 1px solid #ffffff25;
+  border-radius: 26px;
+  background: #060a1080;
+}
+.period-switch button,
+.recovery button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: none;
+  color: #dce3e8;
+  background: transparent;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.period-switch button {
+  flex: 1;
+  min-height: 34px;
+  border-radius: 22px;
+  transition:
+    color 250ms,
+    background-color 250ms;
+}
+.period-switch button:hover {
+  background: #ffffff17;
+}
+.period-switch button[aria-pressed='true'] {
+  color: #091217;
+  background: var(--scene-accent);
+}
+.recovery button {
+  min-height: 30px;
+  color: var(--scene-accent);
+  padding-inline: 3px;
+}
+.recovery button:first-of-type {
+  margin-left: auto;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
 .studio-controls__fields {
   display: grid;
   gap: 14px;
@@ -352,6 +486,9 @@ function reset() {
     box-shadow: 0 -18px 50px #04020a8c;
   }
 
+  .studio-controls__heading h2 small {
+    display: inline;
+  }
   .studio-controls__toggle {
     display: inline-flex;
   }
@@ -372,9 +509,37 @@ function reset() {
   background: var(--scene-accent);
   border-color: transparent;
 }
-.studio-controls__reset {
+.studio-controls__reset,
+.studio-controls__copy {
   background: #ffffff0d;
   border-color: #ffffff36;
+}
+@media (max-width: 380px), (min-width: 721px) and (max-width: 960px) {
+  .studio-controls__actions:has(.studio-controls__copy) {
+    gap: 6px;
+  }
+  .studio-controls__actions:has(.studio-controls__copy) svg {
+    display: none;
+  }
+}
+@media (min-width: 721px) and (max-height: 750px) {
+  .studio-controls {
+    padding: 14px 18px;
+  }
+  .period-switch {
+    margin-top: 10px;
+  }
+  .studio-controls__fields {
+    gap: 9px;
+    margin-top: 12px;
+  }
+  .studio-controls__actions {
+    margin-top: 12px;
+  }
+  .studio-controls__note {
+    margin-top: 10px;
+    padding-top: 8px;
+  }
 }
 @media (max-height: 564px) and (orientation: landscape) {
   .studio-controls {
@@ -383,6 +548,13 @@ function reset() {
   }
   .studio-controls__head {
     align-items: center;
+  }
+  .studio-controls.is-open .period-switch {
+    position: absolute;
+    top: 8px;
+    right: 105px;
+    width: min(50%, 320px);
+    margin: 0;
   }
   .studio-controls__eyebrow {
     display: none;

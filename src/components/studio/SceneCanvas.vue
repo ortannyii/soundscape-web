@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { motionPreference as reducedMotion } from '../../composables/motion'
 import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { canvasScale, type StudioScene } from '../../effects/studio/atmosphere'
 import { createCabinSnow, FOCUS as cabinFocus } from '../../effects/studio/cabinSnow'
@@ -6,6 +7,7 @@ import { createCityRain, FOCUS as cityFocus } from '../../effects/studio/cityRai
 import { createQuietForest, FOCUS as forestFocus } from '../../effects/studio/quietForest'
 import { pageJourneyKey } from '../../engines/pageJourney'
 import type { SceneSettings } from '../../types/scene'
+import SceneLighting from './SceneLighting.vue'
 
 /** Draws a scene live. Change `settings` at any time: the picture follows without a jump. */
 const props = defineProps<{
@@ -33,7 +35,6 @@ let raf = 0
 let previousTime: number | undefined
 let teardown: (() => void) | undefined
 
-const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
 const paused = () => document.hidden || (journey?.active.value ?? false)
 
 function draw(now: number) {
@@ -137,12 +138,14 @@ onBeforeUnmount(() => teardown?.())
   <div ref="stage" class="scene-canvas" :style="{ '--focus': focus }" aria-hidden="true">
     <img class="scene-canvas__cover" :src="cover" alt="" />
     <canvas ref="back" :class="{ 'is-ready': ready }"></canvas>
+    <SceneLighting :scene-id="sceneId" :settings="settings" />
     <canvas ref="front" :class="{ 'is-ready': ready }"></canvas>
   </div>
 </template>
 
 <style scoped>
 .scene-canvas {
+  isolation: isolate;
   overflow: hidden;
 }
 

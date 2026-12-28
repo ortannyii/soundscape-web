@@ -12,6 +12,7 @@
   With prefers-reduced-motion the titles are simply there.
 */
 
+import { motionPreference as preference } from '../../composables/motion'
 import type { InjectionKey } from 'vue'
 import { areaScale, clamp, makeCanvas, smooth } from '../studio/atmosphere'
 import type { Pen, TitleInk } from './ink'
@@ -128,7 +129,6 @@ export const titleStageKey: InjectionKey<TitleStage> = Symbol('titleStage')
 
 /** `reach` is how far from its title the companion follows the pointer, in em. */
 export function createTitleStage({ reach = Infinity } = {}) {
-  const preference = matchMedia('(prefers-reduced-motion: reduce)')
   // Chrome sends no change event when a query is read in every frame, so its answer is kept here.
   let still = preference.matches
   const hosts = new Map<string, Host>()

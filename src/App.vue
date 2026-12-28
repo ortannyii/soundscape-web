@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, provide, ref, watch, watchEffect } from 'vue'
 import { RouterView, useRoute } from 'vue-router'
+import { useLibrarySync } from './composables/useLibrarySync'
 import PageTransition from './components/PageTransition.vue'
 import SiteHeader from './components/SiteHeader.vue'
 import SoundPanel from './components/SoundPanel.vue'
@@ -11,6 +12,7 @@ import { formatTime } from './focus/session'
 import { getSceneById } from './data/scenes'
 import { pageJourneyKey, type PageJourneyFrame } from './engines/pageJourney'
 
+useLibrarySync()
 const route = useRoute()
 const audioStore = useAudioStore()
 const sceneStore = useSceneStore()
