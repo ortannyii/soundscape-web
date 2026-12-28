@@ -9,18 +9,27 @@ import {
   X,
 } from '@lucide/vue'
 import { computed, ref, shallowRef } from 'vue'
-import { RouterLink } from 'vue-router'
+import { onBeforeRouteLeave, RouterLink } from 'vue-router'
 import ConfirmDialog from '../components/ConfirmDialog.vue'
 import ToastNotice from '../components/ToastNotice.vue'
 import WorkCard from '../components/WorkCard.vue'
 import WorkNameDialog from '../components/WorkNameDialog.vue'
 import { useNotice } from '../composables/useNotice'
 import { scenes } from '../data/scenes'
+import { useSceneStore } from '../stores/scene'
 import { useWorksStore } from '../stores/works'
 import type { Work } from '../types/work'
 import { cleanWorkName, selectWorks, type WorkSort } from '../works/works'
 
 const works = useWorksStore()
+const sceneStore = useSceneStore()
+
+// Reopening a card should load its saved values, even if the same work has a draft.
+// Returning from focus takes a different route and keeps the session snapshot.
+onBeforeRouteLeave((to) => {
+  if (to.name === 'studio' && to.query.work) sceneStore.clearWork()
+})
+
 const { notice, notify } = useNotice()
 
 const query = ref('')

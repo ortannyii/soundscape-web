@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch, onMounted, onBeforeUnmount, type Component } from 'vue'
+import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue'
 import { RouterLink } from 'vue-router'
 import {
   AudioLines,
@@ -26,18 +26,12 @@ import { useAudioStore } from '../stores/audio'
 import { useSceneStore } from '../stores/scene'
 import { useWorksStore } from '../stores/works'
 import { useFocusStore } from '../stores/focus'
-import SceneEnvironment from '../components/scene-selector/SceneEnvironment.vue'
-import SceneVisual from '../components/scene-selector/SceneVisual.vue'
+import SceneCanvas from '../components/studio/SceneCanvas.vue'
 import FocusDial from '../components/focus/FocusDial.vue'
 import FocusSettings from '../components/focus/FocusSettings.vue'
 import FocusConfirm from '../components/focus/FocusConfirm.vue'
 import '../styles/focus.css'
 
-// B's renderer is available in integrated builds. Keep the standalone E branch runnable.
-const SceneCanvas = import.meta.glob<Component>('../components/studio/SceneCanvas*.vue', {
-  eager: true,
-  import: 'default',
-})['../components/studio/SceneCanvas.vue']
 const focus = useFocusStore()
 const audio = useAudioStore()
 const works = useWorksStore()
@@ -67,8 +61,6 @@ const resetId = ref<string>()
 const stage = ref<HTMLElement>()
 const settings = ref<InstanceType<typeof FocusSettings>>()
 const controls = ref<'normal' | 'quiet' | 'minimal'>('normal')
-const motion = matchMedia('(prefers-reduced-motion: reduce)')
-const reduced = ref(motion.matches)
 const fullscreen = ref(false)
 const fullscreenAvailable = document.fullscreenEnabled
 const failed = ref(false)
@@ -157,22 +149,17 @@ async function expand() {
     failed.value = true
   }
 }
-function updateMotion() {
-  reduced.value = motion.matches
-}
 watch(() => audio.panelOpen, show)
 watch(() => [focus.running, focus.completed, focus.timer?.id], show)
 onMounted(() => {
   window.addEventListener('keydown', key)
   document.addEventListener('fullscreenchange', syncFullscreen)
-  motion.addEventListener('change', updateMotion)
   show()
 })
 onBeforeUnmount(() => {
   window.clearTimeout(idle)
   window.removeEventListener('keydown', key)
   document.removeEventListener('fullscreenchange', syncFullscreen)
-  motion.removeEventListener('change', updateMotion)
 })
 </script>
 <template>
@@ -187,21 +174,11 @@ onBeforeUnmount(() => {
     <Transition name="landscape">
       <div :key="focus.scene.id" class="landscape">
         <SceneCanvas
-          v-if="SceneCanvas"
           class="studio-scene"
           :scene-id="focus.scene.id"
           :cover="focus.scene.cover"
           :settings="focus.selection.settings"
         />
-        <template v-else>
-          <SceneVisual
-            :scene="focus.scene"
-            active
-            :reduced-motion="reduced"
-            :read-transition-progress="() => 1"
-          />
-          <SceneEnvironment v-if="!reduced" :scene-id="focus.scene.id" />
-        </template>
       </div>
     </Transition>
     <div class="shade"></div>
@@ -210,7 +187,7 @@ onBeforeUnmount(() => {
         ><AudioLines :size="20" />SoundScape</RouterLink
       >
       <nav aria-label="专注导航">
-        <RouterLink :to="studioTarget" @click="restoreDraft" aria-label="返回工作台"
+        <RouterLink :to="studioTarget" aria-label="返回工作台" @click="restoreDraft"
           ><ArrowLeft :size="17" /><span>工作台</span></RouterLink
         >
         <RouterLink to="/analytics" aria-label="专注统计"
@@ -452,7 +429,7 @@ footer {
   background: var(--tint);
   color: #0c1715;
 }
-@media (max-height: 560px) and (min-width: 620px) {
+@media (max-height: 560px) and (min-width: 500px) {
   .dial-wrap {
     grid-template-columns: 1fr auto 1fr;
     gap: 0;
@@ -614,7 +591,7 @@ footer {
 }
 @media (max-width: 370px) {
   .focus-top .wordmark {
-    font-size: 21px;
+    font-size: clamp(17px, 6vw, 21px);
   }
   .focus-top {
     gap: 4px;

@@ -12,14 +12,16 @@ export interface GlyphMask {
   columnTop: Float32Array
   anchors: GlyphAnchor[]
   bounds: { left: number; top: number; right: number; bottom: number }
+  /** False while the title is being written or breaks up: there is nothing to land on. */
+  readonly solid: boolean
   contains(x: number, y: number, padding?: number): boolean
   alphaAt(x: number, y: number): number
   topAt(x: number): number
   randomAnchor(): GlyphAnchor | undefined
 }
 
-// Rasterises the real title DOM (word spans, computed font, uppercase text and
-// letter spacing) into an alpha mask expressed in slide-local CSS pixels. Every
+// Rasterises the real title DOM (its parts, computed font and letter spacing)
+// into an alpha mask expressed in slide-local CSS pixels. Every
 // scene effect tests collisions against these pixels instead of a bounding box.
 export function buildGlyphMask(title: HTMLElement | null): GlyphMask | undefined {
   if (!title) return
@@ -27,7 +29,7 @@ export function buildGlyphMask(title: HTMLElement | null): GlyphMask | undefined
   if (!slide) return
 
   const slideBounds = slide.getBoundingClientRect()
-  const words = Array.from(title.children, (element) => ({
+  const words = Array.from(title.querySelectorAll('[data-title-part]'), (element) => ({
     element,
     bounds: element.getBoundingClientRect(),
   }))
@@ -52,7 +54,7 @@ export function buildGlyphMask(title: HTMLElement | null): GlyphMask | undefined
   const supportsLetterSpacing = typeof context.letterSpacing === 'string'
   for (const { element, bounds } of words) {
     const style = getComputedStyle(element)
-    const text = (element.textContent ?? '').toUpperCase()
+    const text = element.textContent ?? ''
     context.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
     const metrics = context.measureText(text)
     const ascent = metrics.fontBoundingBoxAscent ?? parseFloat(style.fontSize) * 0.8
@@ -108,6 +110,9 @@ export function buildGlyphMask(title: HTMLElement | null): GlyphMask | undefined
     columnTop,
     anchors,
     bounds: { left, top, right: left + width, bottom: top + height },
+    get solid() {
+      return !title.hasAttribute('data-unwritten')
+    },
     contains(x, y, extra = 0) {
       return (
         x >= left - extra &&
@@ -117,19 +122,22 @@ export function buildGlyphMask(title: HTMLElement | null): GlyphMask | undefined
       )
     },
     alphaAt(x, y) {
+      if (!this.solid) return 0
       const column = Math.round(x - left)
       const row = Math.round(y - top)
       if (column < 0 || column >= width || row < 0 || row >= height) return 0
       return alphaPixels[row * width + column]
     },
     topAt(x) {
+      if (!this.solid) return -1
       const column = Math.round(x - left)
       if (column < 0 || column >= width) return -1
       const row = columnTop[column]
       return row < 0 ? -1 : top + row
     },
     randomAnchor() {
-      return anchors.length ? anchors[Math.floor(Math.random() * anchors.length)] : undefined
+      if (!anchors.length || !this.solid) return undefined
+      return anchors[Math.floor(Math.random() * anchors.length)]
     },
   }
 }
@@ -193,7 +201,7 @@ export function createGlintField(
   return {
     spawn(x, y, radius, strength, color, life, grow = 1.2) {
       const mask = readMask()
-      if (!mask || strength <= 0.01) return
+      if (!mask?.solid || strength <= 0.01) return
       const left = Math.max(mask.left, Math.floor(x - radius))
       const top = Math.max(mask.top, Math.floor(y - radius))
       const right = Math.min(mask.left + mask.width, Math.ceil(x + radius))

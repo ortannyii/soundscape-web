@@ -14,20 +14,13 @@
 
 风声使用 felix.blume 的 [Wind 原始录音](https://freesound.org/people/felix.blume/sounds/139337/)（CC0），采用 [AmbientSounds 循环片段](https://github.com/Muges/ambientsounds#sounds)，转为 44.1 kHz 立体声 MP3（128 kbps）。其他音频沿用仓库现有文件，来源见 [README](../README.md#素材来源)。原有雨声文件未附上游作者信息，正式公开分发前需核对。
 
-## 交给 E
+## 与工作台、专注页联调
 
-`App.vue` 初始化一次 `useAudioStore()`，用一个路由监听同步目标场景和参数。当前主分支的 `/focus` 使用 `StatusView.vue`，可在这里用同一个 `<ScenePlayback />` 试听。合入正式专注页时按以下方式接入。
+本地整合版保留原始音轨和混音配置。雨声来源待核实，当前仅在本机联调。
 
-1. 从工作台调用 `focus.prepare` 时，除场景、时长和目标外传入 `settings: sceneStore.settings`，可带上作品 ID 和名称。
-2. 在 `App.vue` 的 `audioSelection` 中，在工作台判断前加入下面的分支，并从后面的通用判断中移除 `focus`。计时恢复时直接使用专注快照，避免上次浏览的其他场景覆盖它。
-
-```ts
-if (route.name === 'focus') {
-  return { id: focus.scene.id, settings: focus.selection.settings }
-}
-```
-
-3. 使用 `<ScenePlayback />`，或在专注导航按钮上调用 `audio.setPanelOpen(true)`。若全屏目标是专注容器，请将唯一的 `<SoundPanel />` 放进全屏容器并在打开面板期间暂停自动隐藏控件。计时暂停与声音静音可分开操作。
+- `App.vue` 初始化一次 `useAudioStore()`，通过 `audioSelection` 同步路由和参数。工作台、探索页读取 `sceneStore.settings`。专注页使用 `focus.scene.id` 与 `focus.selection.settings`，浏览其他场景不会改写计时快照。
+- 工作台的「播放声音」与声音面板共用播放器。专注时将声音面板放在全屏容器内，打开期间保持控件可见。播放与计时独立，暂停计时不会停止背景声，静音也不会暂停计时。
+- 刷新后重新点击「环境声播放」，恢复当前场景的混音。浏览器只保存音量与开关偏好，刷新不自动解锁音频。
 
 | 入口                                                 | 作用                                                                     |
 | ---------------------------------------------------- | ------------------------------------------------------------------------ |

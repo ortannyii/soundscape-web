@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { Volume2, VolumeX, X } from '@lucide/vue'
 import { useAudioStore } from '../stores/audio'
 
@@ -7,7 +7,22 @@ const audioStore = useAudioStore()
 
 const page = computed(() => audioStore.pageConfig)
 
+const panel = ref<HTMLElement>()
+let opener: HTMLElement | null = null
 function onKeydown(event: KeyboardEvent) {
+  if (event.key === 'Tab' && panel.value) {
+    const controls = panel.value.querySelectorAll<HTMLElement>('button:enabled,input:enabled')
+    const first = controls[0]
+    const last = controls[controls.length - 1]
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault()
+      last?.focus()
+    }
+    if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault()
+      first?.focus()
+    }
+  }
   if (event.key === 'Escape') audioStore.setPanelOpen(false)
 }
 
@@ -19,8 +34,15 @@ function onVolumeInput(event: Event) {
 watch(
   () => audioStore.panelOpen,
   (open) => {
-    if (open) window.addEventListener('keydown', onKeydown)
-    else window.removeEventListener('keydown', onKeydown)
+    if (open) {
+      opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
+      window.addEventListener('keydown', onKeydown)
+      void nextTick(() => panel.value?.querySelector('button')?.focus({ preventScroll: true }))
+    } else {
+      window.removeEventListener('keydown', onKeydown)
+      opener?.focus({ preventScroll: true })
+      opener = null
+    }
   },
 )
 
@@ -31,7 +53,13 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
   <Transition name="sound-panel">
     <div v-if="audioStore.panelOpen">
       <div class="sound-panel__backdrop" @click="audioStore.setPanelOpen(false)"></div>
-      <section class="sound-panel" role="dialog" aria-label="Sound Preview 声音面板">
+      <section
+        ref="panel"
+        class="sound-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Sound Preview 声音面板"
+      >
         <header class="sound-panel__head">
           <p class="sound-panel__eyebrow">Sound Preview</p>
           <button
@@ -200,11 +228,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 
 .sound-panel__eyebrow {
   margin: 0;
-  font-size: 10px;
-  font-weight: 650;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: #b9c6c0a8;
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 500;
+  color: #b9c6c0d9;
 }
 
 .sound-panel__close {
@@ -231,16 +258,16 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 
 .sound-panel__scene {
   margin: 16px 0 0;
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: #a9b7b08f;
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 500;
+  color: #a9b7b0c4;
 }
 
 .sound-panel__sound {
   margin: 6px 0 0;
-  font-family: 'Cormorant Garamond', Baskerville, 'Iowan Old Style', Georgia, serif;
-  font-size: 26px;
+  font-family: var(--font-display);
+  font-size: 30px;
   font-weight: 500;
   letter-spacing: -0.01em;
   line-height: 1.15;
@@ -251,8 +278,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
   align-items: center;
   gap: 8px;
   margin-top: 13px;
-  font-size: 12px;
-  color: #c8d4cda8;
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 500;
+  color: #c8d4cdc9;
 }
 
 .sound-panel__dot {
@@ -282,13 +311,17 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
   margin-top: 18px;
   padding-top: 16px;
   border-top: 1px solid rgba(236, 246, 240, 0.1);
-  font-size: 12px;
-  color: #d3ddd7cc;
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 500;
+  font-variant-numeric: lining-nums;
+  color: #d3ddd7e0;
 }
 
 .sound-switch {
   position: relative;
   width: 44px;
+  min-height: 25px;
   height: 25px;
   padding: 0;
   background: rgba(220, 232, 224, 0.14);

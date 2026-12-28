@@ -1,20 +1,26 @@
 <script setup lang="ts">
-import { ArrowLeft, LibraryBig } from '@lucide/vue'
-import { computed, ref, watch } from 'vue'
+import { ArrowLeft } from '@lucide/vue'
+import { computed, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import ToastNotice from '../components/ToastNotice.vue'
 import ScenePlayback from '../components/ScenePlayback.vue'
 import WorkNameDialog from '../components/WorkNameDialog.vue'
 import StudioControls from '../components/studio/StudioControls.vue'
-import StudioPreview from '../components/studio/StudioPreview.vue'
 import { useNotice } from '../composables/useNotice'
-import { categoryLabels, getSceneById } from '../data/scenes'
+import SceneTitle from '../components/SceneTitle.vue'
+import SceneCanvas from '../components/studio/SceneCanvas.vue'
+import SettingPearls from '../components/studio/SettingPearls.vue'
+import { getSceneById } from '../data/scenes'
+import { createTitleStage, titleStageKey } from '../effects/title/titleStage'
 import { useSceneStore } from '../stores/scene'
 import { useWorksStore } from '../stores/works'
 import StatusView from './StatusView.vue'
 
 const props = defineProps<{ id: string }>()
-
+const page = ref<HTMLElement>()
+const light = ref<HTMLCanvasElement>()
+const titles = createTitleStage({ reach: 1.2 })
+provide(titleStageKey, titles)
 const route = useRoute()
 const router = useRouter()
 const sceneStore = useSceneStore()
@@ -54,6 +60,8 @@ function syncStudio() {
   }
 
   if (workParam) {
+    sceneStore.clearWork()
+    sceneStore.resetSettings()
     notify('这个作品已经不在了，已按场景默认值打开。', 'error')
     void router.replace({ name: 'studio', params: { id: preset.id } })
     return
@@ -118,38 +126,54 @@ function saveWork(name: string) {
   }
   void router.replace({ name: 'studio', params: { id: preset.id }, query: { work: created.id } })
 }
+onMounted(() => {
+  if (!scene.value || !page.value || !light.value) return
+  titles.attach(page.value, light.value)
+  titles.open(scene.value.id)
+})
+onBeforeUnmount(() => titles.dispose())
 </script>
 
 <template>
-  <div v-if="scene" class="studio-page">
-    <StudioPreview :scene="scene" :settings="sceneStore.settings" />
+  <div
+    v-if="scene"
+    ref="page"
+    class="studio-page"
+    :style="{ '--pearl-accent': scene.theme.accent, backgroundColor: scene.theme.background }"
+  >
+    <SceneCanvas
+      class="studio-page__image"
+      :scene-id="scene.id"
+      :cover="scene.cover"
+      :settings="sceneStore.settings"
+    />
     <div class="studio-page__shade"></div>
     <div class="studio-page__inner container">
-      <div class="studio-page__top">
-        <RouterLink :to="{ name: 'explore' }" class="text-link studio-page__back">
-          <ArrowLeft :size="17" aria-hidden="true" /> 返回场景探索
-        </RouterLink>
-        <RouterLink
-          :to="{ name: 'collection' }"
-          class="text-link studio-page__mine"
-          :aria-label="works.count ? `我的声境，${works.count} 个作品` : '我的声境'"
-        >
-          <LibraryBig :size="16" aria-hidden="true" /> 我的声境
-          <span v-if="works.count" class="studio-page__mine-count">{{ works.count }}</span>
-        </RouterLink>
-      </div>
-
+      <RouterLink
+        :to="{ name: 'explore' }"
+        class="glass-button studio-page__back"
+        aria-label="返回场景探索"
+      >
+        <ArrowLeft :size="20" :stroke-width="1.6" aria-hidden="true" />
+      </RouterLink>
       <div class="studio-page__content">
         <div class="studio-page__intro">
-          <p class="studio-page__category">{{ categoryLabels[scene.category] }} · 创作工作台</p>
-          <h1>{{ scene.title }}</h1>
-          <p class="studio-page__description">{{ scene.description }}</p>
+          <div class="studio-page__title">
+            <h1 class="visually-hidden">{{ scene.title }}</h1>
+            <SceneTitle :scene="scene" upright="never" />
+          </div>
           <ScenePlayback />
         </div>
-        <StudioControls @save="openSaveDialog" />
+        <div class="studio-mixer">
+          <SettingPearls
+            :settings="sceneStore.settings"
+            :snow="scene.visualConfig.effect === 'snow'"
+          />
+          <StudioControls @save="openSaveDialog" />
+        </div>
       </div>
     </div>
-
+    <canvas ref="light" class="studio-page__light" aria-hidden="true"></canvas>
     <WorkNameDialog
       v-if="saving"
       :heading="saveHeading"
@@ -171,51 +195,107 @@ function saveWork(name: string) {
 </template>
 
 <style scoped>
-.studio-page__top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+.studio-page__content {
+  padding-top: 32px;
 }
-
-.studio-page__mine {
-  gap: 6px;
-  padding: 0 12px;
-  color: #f1e8ff;
-  background: #20182eb5;
-  border: 1px solid #fff4;
-  border-radius: 8px;
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.studio-page__mine:hover {
-  color: #fff;
-  background: #35294b;
-}
-
-.studio-page__mine-count {
-  display: inline-grid;
-  min-width: 20px;
-  height: 20px;
-  place-items: center;
-  padding: 0 5px;
-  color: #211633;
-  background: #dac9ff;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 1;
-}
-
 .studio-page__intro {
   min-width: 0;
-  max-width: 560px;
 }
-
+.studio-mixer {
+  display: grid;
+  justify-items: center;
+  gap: 18px;
+  width: min(344px, 100%);
+}
+.studio-mixer :deep(.glass-pearl) {
+  width: 48px;
+}
+.studio-mixer :deep(.setting-pearls dd) {
+  font-size: 19px;
+}
+.studio-mixer :deep(.setting-pearls dt > span:last-child) {
+  font-size: 14px;
+}
+.studio-mixer :deep(.setting-pearls > div) {
+  row-gap: 6px;
+}
+@media (max-width: 960px) {
+  .studio-page__title {
+    font-size: clamp(42px, 5.6vw, 54px);
+  }
+  .studio-page__content {
+    gap: 16px;
+  }
+  .studio-mixer {
+    width: min(310px, 100%);
+  }
+}
 @media (max-width: 720px) {
   .studio-page__inner {
-    padding-bottom: 104px;
+    padding: 80px 0 calc(106px + env(safe-area-inset-bottom));
+  }
+  .studio-page__content {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  .studio-page__title {
+    font-size: clamp(44px, 12vw, 66px);
+  }
+  .studio-mixer {
+    justify-items: start;
+  }
+  .studio-mixer :deep(.glass-pearl) {
+    width: 38px;
+  }
+  .studio-mixer :deep(.setting-pearls > div) {
+    column-gap: 3px;
+  }
+  .studio-page__intro :deep(.scene-playback) {
+    margin-top: 16px;
+    min-height: 60px;
+  }
+}
+@media (max-height: 690px) and (min-width: 721px) {
+  .studio-page__inner {
+    padding: 78px 0 16px;
+  }
+  .studio-page__content {
+    padding-top: 0;
+    margin-top: -34px;
+  }
+  .studio-page__back {
+    z-index: 1;
+  }
+}
+@media (max-height: 564px) and (orientation: landscape) {
+  .studio-page__inner {
+    display: grid;
+    grid-template-columns: 48px minmax(0, 1fr);
+    align-items: end;
+    column-gap: 14px;
+    padding: 76px 0 calc(82px + env(safe-area-inset-bottom));
+  }
+  .studio-page__back {
+    align-self: end;
+    margin-bottom: 94px;
+  }
+  .studio-page__content {
+    flex-direction: row;
+    align-items: end;
+    gap: 12px;
+    padding-top: 0;
+    margin: 0;
+  }
+  .studio-page__intro :deep(.scene-playback) {
+    margin-top: 8px;
+    min-height: 84px;
+  }
+  .studio-mixer {
+    width: auto;
+  }
+  .studio-page__title {
+    font-size: clamp(34px, 10svh, 48px);
   }
 }
 </style>

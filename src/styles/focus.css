@@ -4,7 +4,7 @@
   padding: 0;
   background: none;
 }
-:where(.focus-page, .focus-stats) :is(button, a) {
+:where(.focus-page, .focus-stats) :is(button, a):not(:where(.sound-panel *)) {
   display: inline-flex;
   align-items: center;
   justify-content: center;

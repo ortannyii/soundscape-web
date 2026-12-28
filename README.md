@@ -2,9 +2,9 @@
 
 SoundScape 声境 | 沉浸式交互声景创作平台 | 2026年秋 南开大学软件学院 《前端开发实训》课程期末实践作业（Web端）
 
-SoundScape 是一个面向学习、工作和休息场景的沉浸式声景创作项目。A 阶段交付响应式首页、三个全屏场景的选择体验和可按 ID 打开的工作台入口。场景列表仍提供搜索、筛选、排序、预览和收藏。
+在午夜都市、极地木屋和静谧森林之间选择一处，调节雨雪、风力与光照，听到对应的环境声。可以把参数保存为作品，或直接带着当前设置进入专注。计时结束后可查看统计、导出报告，或从历史记录重新打开当时的声境。
 
-工作台可以调节降雨、风力与光照强度并实时预览，调好的参数可以命名保存到「我的声境」；已保存的作品支持重新打开、重命名、搜索、筛选、排序和删除。
+> 本地联调版。沿用 C 模块的音源与混音配置。雨声音轨 `forest-rain.mp3` 的上游来源待核实，当前版本仅供本机联调。
 
 首页采用深色渐变，叠加 WebGL 发光花穗和前景花瓣。鼠标靠近花穗时可推开并提亮它们，悬停圆形入口时光点会散开。点击「探索场景」会播放约 2.2 秒的页面转场。Canvas 采样标题字形，文字光点与首页花穗汇入漩涡，入口覆盖屏幕后进入午夜都市。系统减少动态效果模式使用短淡入淡出，直接访问 `/explore` 保持普通入口。
 
@@ -15,8 +15,8 @@ Explore 的午夜都市会出现穿过标题的流星，极地木屋的三层雪
 建议使用 Node.js 24 和 npm。在仓库根目录执行以下命令。
 
 ```sh
-npm install
-npm run dev
+npm ci
+npm run dev -- --host 127.0.0.1
 ```
 
 启动后打开 [http://127.0.0.1:5173/](http://127.0.0.1:5173/)。如果端口已被占用，以终端输出的 `Local` 地址为准。
@@ -24,11 +24,12 @@ npm run dev
 提交前检查代码并构建生产版本。
 
 ```sh
+npm test
 npm run lint
 npm run build
 ```
 
-`npm run preview` 可在本地预览 `dist/` 中的构建产物。部署到静态服务时，需要将应用内的历史路由回退到 `index.html`，这样才能刷新 `/studio/midnight-city` 等直达链接。
+`npm run preview` 可在本地预览 `dist/` 中的构建产物。本地预览支持刷新 `/studio/midnight-city` 等直达链接。使用同一浏览器和端口复验，作品和专注数据按站点分开保存。
 
 ## 页面与数据
 
@@ -40,12 +41,12 @@ npm run build
 | `/explore?view=favorites` | 浏览已收藏的场景预设                                     |
 | `/studio/:id`             | 按场景 ID 打开工作台：调节参数、实时预览、保存或更新作品 |
 | `/collection`             | 我的声境：搜索、筛选、排序、重命名、删除与重新打开作品   |
-| `/focus`                  | 倒计时、番茄钟、全屏与场景混音                                       |
-| `/analytics`              | 趋势、偏好、历史和报告                                       |
+| `/focus`                  | 倒计时、番茄钟、全屏与场景混音                           |
+| `/analytics`              | 趋势、偏好、历史和报告                                   |
 
-`src/data/scenes.ts` 提供本地 Mock 场景，`src/types/scene.ts` 定义场景字段。探索页的收藏使用 Pinia 和浏览器 `localStorage`，以 `soundscape:favorites:v1` 保存场景 ID 列表。作品存档使用 Pinia 和浏览器 `localStorage`，以 `soundscape:works:v1` 保存名称、场景 ID、三个参数快照与时间；工作台可以用 `?work=<作品 ID>` 打开已保存的作品。
+`src/data/scenes.ts` 提供本地场景预设，`src/types/scene.ts` 定义场景字段。探索页的收藏使用 Pinia 和浏览器 `localStorage`，以 `soundscape:favorites:v1` 保存场景 ID 列表。作品存档使用 Pinia 和浏览器 `localStorage`，以 `soundscape:works:v1` 保存名称、场景 ID、三个参数快照与时间；工作台可以用 `?work=<作品 ID>` 打开已保存的作品。
 
-全屏选景支持按钮、左右方向键和横向滑动。`SceneTransition.ts` 用 GSAP 实现约 1.3 秒的雾化溶解。场景加载时预先生成失焦缩略图，转场时通过透明度和位移叠加薄雾与失焦画面。B 可在 `SceneVisual.vue` 的 `renderer` 插槽中接入正式渲染，读取场景、激活状态、减少动态效果和转场进度。
+全屏选景支持按钮、左右方向键和横向滑动。`SceneTransition.ts` 用 GSAP 实现约 1.3 秒的雾化溶解。场景加载时预先生成失焦缩略图，转场时通过透明度和位移叠加薄雾与失焦画面。工作台和专注页共用 `SceneCanvas`。工作台读取实时参数，专注页读取进入时的参数快照。
 
 ## C 模块 · 音频与混音
 
@@ -61,18 +62,30 @@ npm run build
 
 浏览器标签页会显示剩余时间和暂停状态。重置倒计时、结束番茄钟和删除单条记录都需要确认。统计页可以设置每日分钟数、查看连续专注天数，按目标、作品名、场景、日期和模式筛选历史。
 
-专注页可复用 B 的实时画布，并保留工作台传入的场景参数。独立运行与联调方法见 [E 模块测试与交接](docs/focus.md)。
+进入专注时会记录未保存的调整，但不会改写原作品。已有计时时，工作台的「返回专注」保留正在进行的场景和进度。复验方法见 [E 模块测试与交接](docs/focus.md)。
 
 ## A 阶段验收
 
-1. 从首页进入探索，依次切换三个场景，检查双向雾化、编号和主题色。切换中重复点击只会完成当前切换。
+1. 从首页进入探索，依次切换三个场景，检查双向雾化、标题和主题色。切换中重复点击只会完成当前切换。
 2. 用键盘或触屏切换，然后进入当前场景工作台并刷新。极地木屋的路径是 `/studio/arctic-cabin`，旧链接 `/studio/polar-cabin` 仍可打开相同场景。
 3. 从顶部账户菜单打开场景列表，体验搜索、筛选、排序、空结果和收藏，刷新后确认收藏保留。
-4. 在手机上展开场景详情，确认 CTA 和横向滑动可用。开启减少动态效果后复验选景，再运行构建检查。
+4. 在手机上确认「走进去」和横向滑动可用。开启减少动态效果后复验选景，再运行构建检查。
+
+## B 模块说明与验收
+
+工作台 `/studio/:id` 的三个场景用 Canvas 2D 实时绘制，读取降雨、风力和光照三个参数。画布组件是 `src/components/studio/SceneCanvas.vue`，三个场景的绘制代码在 `src/effects/studio/`。参数对应的画面、接入方式和交接说明见 [B 模块：场景画面](docs/studio-scenes.md)。
+
+探索页和工作台的场景标题由光按笔顺写出，切换场景时散成光尘，再写出下一个标题。代码在 `src/effects/title/`。
+
+1. 依次打开 `/studio/midnight-city`、`/studio/arctic-cabin` 和 `/studio/quiet-forest`，确认雨、雪、落叶和光影在动。
+2. 缩放窗口、切到其他标签页再返回，画面保持完整并继续播放。
+3. 系统开启减少动态效果后重新打开，画面静止。
+4. 在 `/explore` 切换三个场景，移动指针，确认标题写完后仍有一点光跟随。点击「走进去」，确认进入对应的工作台。
+5. 运行 `npm test`。
 
 ## D 模块说明与验收
 
-工作台 `/studio/:id` 可以调节降雨、风力与光照强度，预览随参数变化（当前为占位预览，B 接入正式画面后读取同一份设置）。「保存作品」会校验名称并保存当前场景与参数，从「我的声境」重新打开时恢复保存时的数值。作品可以重命名、删除，列表支持按名称搜索、按场景筛选和排序。参数接口、存储格式与交接说明见 [D 模块：工作台与作品管理](docs/studio-works.md)。
+工作台 `/studio/:id` 可以调节降雨、风力与光照强度，实时画布和混音读取同一组参数。「保存作品」会校验名称并保存当前场景与参数，从「我的声境」重新打开时恢复保存时的数值。作品可以重命名、删除，列表支持按名称搜索、按场景筛选和排序。参数接口、存储格式与交接说明见 [D 模块：工作台与作品管理](docs/studio-works.md)。
 
 1. 打开 `/studio/midnight-city`，调高降雨、降低光照，点「保存作品」。不填名称或超过 30 个字时应提示；填写名称后保存。
 2. 刷新页面，从「我的声境」打开该作品，确认三个滑块与保存时一致；调整参数后「保存修改」，确认同一作品被更新。
@@ -80,20 +93,15 @@ npm run build
 4. 打开 `/studio/midnight-city?work=不存在的ID`，确认提示后恢复场景默认值。在 375px 宽度下展开底部面板，确认滑块与保存按钮可用。
 5. 运行 `npm test`。
 
-## D → B 交接
+## 全流程联调
 
-D 模块已合并到 `main`，合并提交为 `3b176af`（PR #1，包含 `b55293f` 数据层与测试、`557f0fa` 工作台调节与保存、`f8096a5` 我的声境、`661bee7` 文档）。
+1. 从首页进入探索，切换到静谧森林并点「走进去」。将雨量设为 40%、风力设为 70%，打开声音，保存作品。
+2. 从「我的声境」重新打开，调高风力到 90%，直接进入专注。在声音面板确认雨声 40%、风声 90%。此时原作品中的风力仍为 70%。
+3. 设置 1 分钟的倒计时。暂停并刷新，重新开启声音后继续。全屏时可直接调音量，静音不会暂停计时。
+4. 自然结束后查看统计并生成报告。选择「再来一次」，返回工作台时应保留 90% 风力。只有手动保存才更新原作品。若原作品已删除，则恢复为可另存的新草稿。
+5. 在手机竖屏和横屏复验展开面板、调参、保存、全屏和场景切换。模拟视口不能代替真机验证。
 
-- 启动方式：拉取 `main` 后执行 `npm install`、`npm run dev`，打开 [http://127.0.0.1:5173/studio/midnight-city](http://127.0.0.1:5173/studio/midnight-city)。
-- 参数接口：工作台的实时参数在 `useSceneStore().settings`（`rainIntensity`、`windIntensity`、`lightIntensity`，取值 0–1），滑块会实时写入；参数约定和存储格式见 [D 模块：工作台与作品管理](docs/studio-works.md)。
-- 接入正式画面：把 `StudioView.vue` 中的 `<StudioPreview>` 换成 `SceneCanvas`，传入 `:scene-id="scene.id"`、`:cover="scene.cover"`、`:settings="sceneStore.settings"`；`SettingPearls` 同样读取 `sceneStore.settings`。`StudioControls` 和作品保存流程不需要改动。
-- 本阶段验收：
-  1. 在 `/studio/midnight-city` 拖动三个滑块，占位预览与数值同步变化；「恢复默认」可用，参数改动后底部有未保存提示。
-  2. 保存作品时，空名称或超过 30 个字会出现提示；保存后地址栏带 `?work=`，刷新或从「我的声境」重新打开时，三个滑块恢复为保存值；「保存修改」更新原作品。
-  3. 在「我的声境」搜索、按场景筛选、切换三种排序、重命名、删除确认，以及无结果时清除筛选都正常。
-  4. `/studio/arctic-cabin` 的 `rainIntensity` 显示为「降雪强度」，默认 0% / 40% / 65%；`/studio/midnight-city?work=不存在` 会给出提示并恢复默认值。
-  5. 375px 宽度下底部面板可展开并操作；`npm test`、`npm run lint`、`npm run build` 通过。
-- 合并注意：B 分支合并到 `main` 时，`src/views/StudioView.vue` 会有内容冲突（`src/styles/base.css`、`src/components/SiteHeader.vue` 也可能冲突），按 `docs/studio-works.md` 的说明手工合并。
+`tests/integration.test.mjs` 覆盖作品参数、专注快照和混音之间的衔接。分模块复验见 [场景](docs/studio-scenes.md)、[作品](docs/studio-works.md)、[音频](docs/audio.md) 和 [专注](docs/focus.md)。
 
 ## 小组分工
 
@@ -105,13 +113,12 @@ D 模块已合并到 `main`，合并提交为 `3b176af`（PR #1，包含 `b55293
 | C    | 音轨播放、混音与加载异常处理                     |
 | E    | 专注计时与记录、移动端验收和最终构建             |
 
-工作台的参数约定、作品存储与后续交接见 [D 模块：工作台与作品管理](docs/studio-works.md)。
-
 ## 素材来源
 
-三张场景封面由 OpenAI ImageGen 生成，位于 `public/assets/`。[封面素材记录](docs/scene-assets.md)包含文件名和生成提示词。界面图标使用 Lucide。产品范围和分工依据《SoundScape 项目初步策划书 V0.1》。
+三张场景封面由 OpenAI ImageGen 生成，位于 `public/assets/`。[封面素材记录](docs/scene-assets.md)包含文件名和生成提示词。界面图标使用 Lucide。中文字体为 Noto Serif SC，英文字体为 Cormorant Garamond 和 Inter，均采用 SIL OFL 1.1 许可。产品范围和分工依据《SoundScape 项目初步策划书 V0.1》。
 
 - 首页和午夜都市使用 Eugenio Mininni 的《Opalescent》和《Red Lights Adhafera》。午夜都市从原曲第 27 秒淡入。 [Mixkit 曲库](https://mixkit.co/free-stock-music/ambient/)
 - 极地木屋使用 inchadney 的 CC0 立体声壁炉实录，采用 AmbientSounds 编辑的循环片段，转码为本地 AAC。 [原始录音](https://freesound.org/people/inchadney/sounds/132534/) · [循环片段及来源记录](https://github.com/Muges/ambientsounds#sounds)
 - 静谧森林使用项目已有的 `forest-rain.mp3` 和溪流录音。雨声音轨的上游来源待核实。 [溪流录音](https://bigsoundbank.com/mountain-stream-1-s2754.html)
+- 风声使用 felix.blume 的 CC0 录音，循环片段与转码说明见 [音轨来源](docs/audio.md#音轨)。
 - 水晶触碰、短共鸣和两种转场气流由 `src/audio/UISounds.ts` 使用 Web Audio 合成。

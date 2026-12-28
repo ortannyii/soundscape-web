@@ -315,7 +315,7 @@ circle {
     transform: translateY(8px);
   }
 }
-@media (max-height: 560px) and (min-width: 620px) {
+@media (max-height: 560px) and (min-width: 500px) {
   .dial {
     width: min(52svh, 46vw);
   }

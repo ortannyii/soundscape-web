@@ -1,25 +1,27 @@
 <script setup lang="ts">
 import { AudioLines, Bookmark, Compass, LibraryBig, Timer, Volume2, VolumeX } from '@lucide/vue'
-import { RouterLink, useRoute } from 'vue-router'
-import { useAudioStore } from '../stores/audio'
-
-import { useFocusStore } from '../stores/focus'
-import { getSceneById } from '../data/scenes'
 import { computed } from 'vue'
+import { RouterLink, useRoute } from 'vue-router'
+import { getSceneById } from '../data/scenes'
+import { useAudioStore } from '../stores/audio'
+import { useFocusStore } from '../stores/focus'
 import { useSceneStore } from '../stores/scene'
 import { useWorksStore } from '../stores/works'
 
 const route = useRoute()
+const audioStore = useAudioStore()
 const sceneStore = useSceneStore()
 const works = useWorksStore()
 const focus = useFocusStore()
 const studio = computed(() =>
   route.name === 'studio' ? getSceneById(String(route.params.id)) : undefined,
 )
-function enterFocus() {
+function enterFocus(event: MouseEvent) {
+  if (event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
   if (!studio.value || focus.timer) return
   const work = sceneStore.activeWorkId ? works.getWork(sceneStore.activeWorkId) : undefined
-  const ready = sceneStore.currentSceneId === studio.value.id
+  const ready =
+    sceneStore.currentSceneId === studio.value.id && (!work || work.sceneId === studio.value.id)
   focus.prepare({
     sceneId: studio.value.id,
     settings: ready ? sceneStore.settings : studio.value.defaultSettings,
@@ -30,12 +32,19 @@ function enterFocus() {
     pomodoro: focus.cycle,
   })
 }
-
-const audioStore = useAudioStore()
 </script>
 
 <template>
-  <header :class="['site-header', { 'site-header--overlay': route.name === 'home' }]">
+  <header
+    :class="[
+      'site-header',
+      {
+        'site-header--overlay': route.name === 'home' || route.name === 'studio',
+        'site-header--home': route.name === 'home',
+        'site-header--studio': route.name === 'studio',
+      },
+    ]"
+  >
     <div class="site-header__inner container">
       <RouterLink :to="{ name: 'home' }" class="wordmark" aria-label="SoundScape 声境首页">
         <span v-if="route.name !== 'home'" class="wordmark__icon" aria-hidden="true">
@@ -141,7 +150,7 @@ const audioStore = useAudioStore()
     display: none;
   }
 }
-@media (max-width: 400px) {
+@media (min-width: 361px) and (max-width: 420px) {
   .site-header__inner:has(.studio-nav) .wordmark {
     font-size: 22px;
   }
