@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { defaultScene, getSceneById } from '../data/scenes'
-import type { SceneTheme } from '../types/scene'
+import type { SceneSettings, SceneTheme } from '../types/scene'
+import { clampSetting } from '../works/works'
 
 export type SceneDirection = -1 | 1
 
@@ -10,6 +11,8 @@ interface SceneState {
   pendingSceneId: string | null
   direction: SceneDirection
   isTransitioning: boolean
+  settings: SceneSettings
+  activeWorkId: string | null
 }
 
 const storageKey = 'soundscape:current-scene:v1'
@@ -30,21 +33,41 @@ function saveCurrentSceneId(id: string) {
   }
 }
 
+function defaultSettingsFor(sceneId: string): SceneSettings {
+  const scene = getSceneById(sceneId) ?? defaultScene
+  return { ...scene.defaultSettings }
+}
+
+function copySettings(settings: SceneSettings): SceneSettings {
+  return {
+    rainIntensity: clampSetting(settings.rainIntensity),
+    windIntensity: clampSetting(settings.windIntensity),
+    lightIntensity: clampSetting(settings.lightIntensity),
+  }
+}
+
 function applySelection(state: SceneState, sceneId: string) {
   if (sceneId === state.currentSceneId) return
   state.previousSceneId = state.currentSceneId
   state.currentSceneId = sceneId
+  state.settings = defaultSettingsFor(sceneId)
+  state.activeWorkId = null
   saveCurrentSceneId(sceneId)
 }
 
 export const useSceneStore = defineStore('scene', {
-  state: (): SceneState => ({
-    currentSceneId: readCurrentSceneId(),
-    previousSceneId: null,
-    pendingSceneId: null,
-    direction: 1,
-    isTransitioning: false,
-  }),
+  state: (): SceneState => {
+    const currentSceneId = readCurrentSceneId()
+    return {
+      currentSceneId,
+      previousSceneId: null,
+      pendingSceneId: null,
+      direction: 1,
+      isTransitioning: false,
+      settings: defaultSettingsFor(currentSceneId),
+      activeWorkId: null,
+    }
+  },
 
   getters: {
     currentScene: (state) => getSceneById(state.currentSceneId) ?? defaultScene,
@@ -82,6 +105,28 @@ export const useSceneStore = defineStore('scene', {
 
       this.cancelTransition()
       applySelection(this, scene.id)
+    },
+
+    setSetting(key: keyof SceneSettings, value: number) {
+      if (!Number.isFinite(value)) return
+      this.settings[key] = clampSetting(value)
+    },
+
+    applySettings(settings: SceneSettings) {
+      this.settings = copySettings(settings)
+    },
+
+    resetSettings() {
+      this.settings = defaultSettingsFor(this.currentSceneId)
+    },
+
+    loadWork(workId: string, settings: SceneSettings) {
+      this.activeWorkId = workId
+      this.settings = copySettings(settings)
+    },
+
+    clearWork() {
+      this.activeWorkId = null
     },
   },
 })

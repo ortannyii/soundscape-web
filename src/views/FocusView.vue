@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { ref, watch, onMounted, onBeforeUnmount, type Component } from 'vue'
+import { computed, ref, watch, onMounted, onBeforeUnmount, type Component } from 'vue'
 import { RouterLink } from 'vue-router'
 import {
   AudioLines,
+  Volume2,
+  VolumeX,
   ChartNoAxesColumn,
   Maximize,
   Minimize,
@@ -19,6 +21,10 @@ import {
   Timer,
   Repeat2,
 } from '@lucide/vue'
+import SoundPanel from '../components/SoundPanel.vue'
+import { useAudioStore } from '../stores/audio'
+import { useSceneStore } from '../stores/scene'
+import { useWorksStore } from '../stores/works'
 import { useFocusStore } from '../stores/focus'
 import SceneEnvironment from '../components/scene-selector/SceneEnvironment.vue'
 import SceneVisual from '../components/scene-selector/SceneVisual.vue'
@@ -33,6 +39,30 @@ const SceneCanvas = import.meta.glob<Component>('../components/studio/SceneCanva
   import: 'default',
 })['../components/studio/SceneCanvas.vue']
 const focus = useFocusStore()
+const audio = useAudioStore()
+const works = useWorksStore()
+const scenes = useSceneStore()
+const studioTarget = computed(() => {
+  const { workId, sceneId } = focus.selection
+  const work = workId ? works.getWork(workId) : undefined
+  return {
+    name: 'studio',
+    params: { id: sceneId },
+    query: work?.sceneId === sceneId ? { work: work.id } : {},
+  }
+})
+function restoreDraft(e: MouseEvent) {
+  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return
+  // A history snapshot is only a draft. Never write it to the saved work automatically.
+  const { sceneId, settings } = focus.selection
+  const work = studioTarget.value.query.work
+  scenes.selectScene(sceneId)
+  if (work) scenes.loadWork(work, settings)
+  else {
+    scenes.clearWork()
+    scenes.applySettings(settings)
+  }
+}
 const resetId = ref<string>()
 const stage = ref<HTMLElement>()
 const settings = ref<InstanceType<typeof FocusSettings>>()
@@ -47,7 +77,7 @@ let idle: number | undefined
 function show() {
   controls.value = 'normal'
   window.clearTimeout(idle)
-  if (focus.running && !busy.value) {
+  if (focus.running && !busy.value && !audio.panelOpen) {
     idle = window.setTimeout(() => {
       if (!stage.value?.querySelector(':focus-visible')) hide('quiet')
     }, 3200)
@@ -100,7 +130,7 @@ watch(
   },
 )
 function key(e: KeyboardEvent) {
-  if (busy.value || e.altKey || e.ctrlKey || e.metaKey) return
+  if (audio.panelOpen || busy.value || e.altKey || e.ctrlKey || e.metaKey) return
   if (controls.value !== 'normal') {
     show()
     if (e.key !== 'Tab') e.preventDefault()
@@ -130,6 +160,7 @@ async function expand() {
 function updateMotion() {
   reduced.value = motion.matches
 }
+watch(() => audio.panelOpen, show)
 watch(() => [focus.running, focus.completed, focus.timer?.id], show)
 onMounted(() => {
   window.addEventListener('keydown', key)
@@ -179,12 +210,21 @@ onBeforeUnmount(() => {
         ><AudioLines :size="20" />SoundScape</RouterLink
       >
       <nav aria-label="专注导航">
-        <RouterLink :to="focus.scene.route" aria-label="返回工作台"
+        <RouterLink :to="studioTarget" @click="restoreDraft" aria-label="返回工作台"
           ><ArrowLeft :size="17" /><span>工作台</span></RouterLink
         >
         <RouterLink to="/analytics" aria-label="专注统计"
           ><ChartNoAxesColumn :size="18" /><span>专注统计</span></RouterLink
         >
+        <button
+          aria-label="声音面板"
+          aria-haspopup="dialog"
+          :aria-expanded="audio.panelOpen"
+          :title="audio.statusText"
+          @click="audio.setPanelOpen(true)"
+        >
+          <Volume2 v-if="audio.sounding" :size="18" /><VolumeX v-else :size="18" />
+        </button>
         <button
           v-if="fullscreenAvailable"
           :aria-label="fullscreen ? '退出全屏' : '进入全屏'"
@@ -244,7 +284,10 @@ onBeforeUnmount(() => {
         @click="open('scene')"
       >
         <span
-          >{{ focus.scene.title }}<small>{{ focus.scene.englishTitle }}</small></span
+          >{{ focus.scene.title
+          }}<small :title="focus.selection.workName">{{
+            focus.selection.workName || focus.scene.englishTitle
+          }}</small></span
         ><ChevronUp v-if="!focus.timer" :size="15" />
       </button>
       <div class="actions">
@@ -290,6 +333,7 @@ onBeforeUnmount(() => {
     <button v-if="controls !== 'normal'" class="wake" aria-label="显示面板" @click="show">
       <span>轻触显示面板</span>
     </button>
+    <SoundPanel />
     <FocusSettings ref="settings" @close="closeSettings" />
     <FocusConfirm
       v-if="resetId"
@@ -450,6 +494,10 @@ footer {
   opacity: 1;
 }
 .scene small {
+  max-width: min(26vw, 320px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   display: block;
   margin-top: 6px;
   color: #ffffffc9;
@@ -562,6 +610,14 @@ footer {
 @media (prefers-reduced-motion: reduce) {
   .wake span {
     animation: none;
+  }
+}
+@media (max-width: 370px) {
+  .focus-top .wordmark {
+    font-size: 21px;
+  }
+  .focus-top {
+    gap: 4px;
   }
 }
 </style>

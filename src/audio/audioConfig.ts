@@ -17,6 +17,8 @@ export interface TrackEqBand {
 
 export interface AudioTrackConfig {
   id: string
+  label: string
+  control?: 'rainIntensity' | 'windIntensity'
   src: string
   /** Calibrated linear gain (loudness normalization combined with mix weight). */
   gain: number
@@ -41,12 +43,29 @@ export const PAGE_CROSSFADE_SECONDS = 1.8
 export const LOOP_CROSSFADE_SECONDS = 4
 export const DEFAULT_MASTER_VOLUME = 0.3
 
+// Shared IDs keep the recording running while the scene's other layers crossfade.
+const rain: AudioTrackConfig = {
+  id: 'rain',
+  label: '雨声',
+  src: `${audioBase}forest-rain.mp3`,
+  control: 'rainIntensity',
+  gain: 12,
+  peakLimit: -6,
+}
+const wind: AudioTrackConfig = {
+  id: 'wind',
+  label: '风声',
+  src: `${audioBase}wind.mp3`,
+  control: 'windIntensity',
+  gain: 0.48,
+}
+
 export const audioPages: Readonly<Record<AudioPageId, AudioPageConfig>> = {
   home: {
     pageId: 'home',
     label: 'Home · 首页',
     soundName: 'The Beginning',
-    tracks: [{ id: 'home', src: `${audioBase}home.mp3`, gain: 0.32 }],
+    tracks: [{ id: 'home', label: '首页配乐', src: `${audioBase}home.mp3`, gain: 0.32 }],
   },
   'midnight-city': {
     pageId: 'midnight-city',
@@ -55,14 +74,17 @@ export const audioPages: Readonly<Record<AudioPageId, AudioPageConfig>> = {
     tracks: [
       {
         id: 'city',
+        label: '都市配乐',
         src: `${audioBase}midnight-city.mp3`,
-        gain: 1,
+        gain: 0.36,
         entrySeconds: 27,
         eq: [
           { type: 'lowshelf', frequency: 145, gain: 1.5 },
           { type: 'peaking', frequency: 320, gain: 0.8, q: 0.9 },
         ],
       },
+      rain,
+      wind,
     ],
   },
   'arctic-cabin': {
@@ -72,6 +94,7 @@ export const audioPages: Readonly<Record<AudioPageId, AudioPageConfig>> = {
     tracks: [
       {
         id: 'fireplace',
+        label: '壁炉',
         src: `${audioBase}gentle-fireplace.m4a`,
         gain: 3.375,
         eq: [
@@ -80,6 +103,7 @@ export const audioPages: Readonly<Record<AudioPageId, AudioPageConfig>> = {
         ],
         peakLimit: -17,
       },
+      wind,
     ],
   },
   'quiet-forest': {
@@ -87,13 +111,14 @@ export const audioPages: Readonly<Record<AudioPageId, AudioPageConfig>> = {
     label: 'Quiet Forest · 静谧森林',
     soundName: 'Rain & Stream',
     tracks: [
-      { id: 'rain', src: `${audioBase}forest-rain.mp3`, gain: 10.5 },
-      { id: 'stream', src: `${audioBase}forest-stream.mp3`, gain: 0.49 },
+      { id: 'stream', label: '溪流', src: `${audioBase}forest-stream.mp3`, gain: 0.42 },
+      rain,
+      wind,
     ],
   },
 }
 
 export function getAudioPage(pageId: string | null | undefined): AudioPageConfig | null {
-  if (!pageId) return null
-  return (audioPages as Record<string, AudioPageConfig | undefined>)[pageId] ?? null
+  if (!pageId || !Object.hasOwn(audioPages, pageId)) return null
+  return audioPages[pageId as AudioPageId]
 }

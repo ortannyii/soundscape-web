@@ -1,29 +1,36 @@
 <script setup lang="ts">
-import { AudioLines, Bookmark, Volume2, VolumeX } from '@lucide/vue'
+import { AudioLines, Bookmark, Compass, LibraryBig, Timer, Volume2, VolumeX } from '@lucide/vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { useAudioStore } from '../stores/audio'
 
 import { useFocusStore } from '../stores/focus'
 import { getSceneById } from '../data/scenes'
 import { computed } from 'vue'
-import { Timer } from '@lucide/vue'
+import { useSceneStore } from '../stores/scene'
+import { useWorksStore } from '../stores/works'
 
+const route = useRoute()
+const sceneStore = useSceneStore()
+const works = useWorksStore()
 const focus = useFocusStore()
 const studio = computed(() =>
   route.name === 'studio' ? getSceneById(String(route.params.id)) : undefined,
 )
 function enterFocus() {
   if (!studio.value || focus.timer) return
+  const work = sceneStore.activeWorkId ? works.getWork(sceneStore.activeWorkId) : undefined
+  const ready = sceneStore.currentSceneId === studio.value.id
   focus.prepare({
     sceneId: studio.value.id,
-    settings: studio.value.defaultSettings,
+    settings: ready ? sceneStore.settings : studio.value.defaultSettings,
+    workId: ready ? work?.id : undefined,
+    workName: ready ? work?.name : undefined,
     minutes: focus.minutes,
     goal: focus.goal,
     pomodoro: focus.cycle,
   })
 }
 
-const route = useRoute()
 const audioStore = useAudioStore()
 </script>
 
@@ -34,7 +41,7 @@ const audioStore = useAudioStore()
         <span v-if="route.name !== 'home'" class="wordmark__icon" aria-hidden="true">
           <AudioLines :size="19" />
         </span>
-        <span>SoundScape</span>
+        <span class="wordmark__name">SoundScape</span>
       </RouterLink>
 
       <div class="site-header__tools">
@@ -56,16 +63,30 @@ const audioStore = useAudioStore()
               { 'is-active': route.name === 'explore' && !route.query.view },
             ]"
             :aria-current="route.name === 'explore' && !route.query.view ? 'page' : undefined"
+            aria-label="场景探索"
+            title="场景探索"
           >
-            场景探索
+            <Compass :size="17" aria-hidden="true" class="site-nav__icon" />
+            <span class="site-nav__text">场景探索</span>
+          </RouterLink>
+          <RouterLink
+            :to="{ name: 'collection' }"
+            :class="['site-nav__link', { 'is-active': route.name === 'collection' }]"
+            :aria-current="route.name === 'collection' ? 'page' : undefined"
+            aria-label="我的声境"
+            title="我的声境"
+          >
+            <LibraryBig :size="17" aria-hidden="true" class="site-nav__icon" />
+            <span class="site-nav__text">我的声境</span>
           </RouterLink>
           <RouterLink
             :to="{ name: 'explore', query: { view: 'favorites' } }"
             :class="['site-nav__saved', { 'is-active': route.query.view === 'favorites' }]"
             :aria-current="route.query.view === 'favorites' ? 'page' : undefined"
             aria-label="我的收藏"
+            title="我的收藏"
           >
-            <Bookmark :size="17" aria-hidden="true" />
+            <Bookmark :size="17" aria-hidden="true" class="site-nav__icon" />
             <span>我的收藏</span>
           </RouterLink>
         </nav>

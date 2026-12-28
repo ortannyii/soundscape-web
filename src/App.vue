@@ -8,6 +8,7 @@ import { useAudioStore } from './stores/audio'
 import { useSceneStore } from './stores/scene'
 import { useFocusStore } from './stores/focus'
 import { formatTime } from './focus/session'
+import { getSceneById } from './data/scenes'
 import { pageJourneyKey, type PageJourneyFrame } from './engines/pageJourney'
 
 const route = useRoute()
@@ -23,12 +24,29 @@ watchEffect(() => {
     : page
 })
 audioStore.initialize()
-const audioPageId = computed(() => {
-  if (route.name === 'home') return 'home'
-  if (route.name === 'explore') return sceneStore.currentSceneId
+const audioSelection = computed(() => {
+  if (route.name === 'focus') return { id: focus.scene.id, settings: focus.selection.settings }
+  if (route.name === 'home') return { id: 'home' }
+  if (
+    route.name === 'studio' &&
+    getSceneById(String(route.params.id))?.id !== sceneStore.currentSceneId
+  ) {
+    // The incoming studio applies its preset or saved work after the route transition.
+    return null
+  }
+  if (route.name === 'explore' || route.name === 'studio') {
+    const { rainIntensity, windIntensity } = sceneStore.settings
+    return { id: sceneStore.currentSceneId, settings: { rainIntensity, windIntensity } }
+  }
   return null
 })
-watch(audioPageId, (pageId) => audioStore.setPage(pageId), { immediate: true })
+watch(
+  audioSelection,
+  (selection) => audioStore.setPage(selection?.id ?? null, selection?.settings),
+  {
+    immediate: true,
+  },
+)
 const mainContent = ref<HTMLElement | null>(null)
 const pageTransition = ref<InstanceType<typeof PageTransition> | null>(null)
 const journeyFrame: Readonly<PageJourneyFrame> = {
@@ -65,6 +83,7 @@ provide(pageJourneyKey, {
 })
 
 watch([() => route.path, journeyActive], async ([, active]) => {
+  audioStore.setPanelOpen(false)
   if (active) return
   await nextTick()
   mainContent.value?.focus({ preventScroll: true })
@@ -89,6 +108,6 @@ watch([() => route.path, journeyActive], async ([, active]) => {
     </RouterView>
   </main>
   <p v-if="journeyActive" class="visually-hidden" role="status">正在进入场景探索</p>
-  <SoundPanel />
+  <SoundPanel v-if="route.name !== 'focus'" />
   <PageTransition ref="pageTransition" />
 </template>

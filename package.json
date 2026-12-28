@@ -12,6 +12,7 @@
     "preview": "vite preview",
     "check": "vue-tsc --noEmit",
     "lint": "eslint .",
+    "test": "node --experimental-strip-types --test",
     "format": "prettier --write ."
   },
   "dependencies": {
