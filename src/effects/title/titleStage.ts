@@ -152,7 +152,10 @@ export function createTitleStage({ reach = Infinity } = {}) {
     until: 0,
     tracing: undefined as undefined | { part: number; stroke: number; from: number; for: number },
   }
-  const spot = makeCanvas(1, 1)
+  /** Where the current title was in the last frame, and its size. */
+  const home = { id: '', x: 0, y: 0, em: 1 }
+  /** Made when it is needed, because a browser that cannot draw still shows the page. */
+  let spot: ReturnType<typeof makeCanvas> | undefined
   let pens: PenLight[] = []
   let current = ''
   let root: HTMLElement | undefined
@@ -185,6 +188,20 @@ export function createTitleStage({ reach = Infinity } = {}) {
     locate(host)
     const em = parseFloat(getComputedStyle(host.root).fontSize)
     if (em && em !== host.ink.em) host.ink.resize(em, Math.min(devicePixelRatio, 2))
+  }
+
+  /** When the page moves or resizes a title, its light keeps its place on the letters. */
+  function carryLight(host: Host) {
+    const { x, y } = host
+    const { em } = host.ink
+    if (home.id === current && (x !== home.x || y !== home.y || em !== home.em)) {
+      const grown = em / home.em
+      companion.x = x + (companion.x - home.x) * grown
+      companion.y = y + (companion.y - home.y) * grown
+      companion.targetX = x + (companion.targetX - home.x) * grown
+      companion.targetY = y + (companion.targetY - home.y) * grown
+    }
+    Object.assign(home, { id: current, x, y, em })
   }
 
   function setWritten(host: Host, written: boolean) {
@@ -448,6 +465,7 @@ export function createTitleStage({ reach = Infinity } = {}) {
     const { ink } = host
     const radius = ink.em * 0.92
     const side = Math.ceil(radius * 2 * scale)
+    spot ??= makeCanvas(1, 1)
     if (spot.canvas.width !== side) spot.canvas.width = spot.canvas.height = side
     const drawing = spot.context
     drawing.globalCompositeOperation = 'source-over'
@@ -527,7 +545,10 @@ export function createTitleStage({ reach = Infinity } = {}) {
     context.globalCompositeOperation = 'lighter'
     // The page can push a title to another place while its light is at work.
     const host = hosts.get(current)
-    if (host) locate(host)
+    if (host) {
+      locate(host)
+      carryLight(host)
+    }
     stepTitles(dt)
     stepMotes(dt)
     stepPens(dt)
