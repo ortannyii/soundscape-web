@@ -9,17 +9,11 @@ const props = defineProps<{ settings: Readonly<SceneSettings>; snow?: boolean }>
 const names = { rainIntensity: '雨', windIntensity: '风', lightIntensity: '光' } as const
 const keys = Object.keys(names) as (keyof SceneSettings)[]
 /** What a scene has none of is left out. */
-const present = computed<typeof keys>((before) => {
-  const now = keys.filter((key) => props.settings[key] > 0)
-  // The same list as before, unless a pearl comes or goes: a new one would draw the whole row anew.
-  return before?.join() === now.join() ? before : now
-})
+const wanted = (key: (typeof keys)[number]) => (props.settings[key] > 0 ? 1 : 0)
 /** Seconds for a pearl to cover most of the way to a new value. */
 const FOLLOW_SECONDS = 0.45
 
 const canvases = ref<HTMLCanvasElement[]>([])
-/** With the page the pearls come one after the other. Later ones come at once. */
-let arriving = true
 const amounts = reactive<SceneSettings>({ rainIntensity: 0, windIntensity: 0, lightIntensity: 0 })
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
 let travel = 0
@@ -27,8 +21,50 @@ let time = 0
 let previous: number | undefined
 let raf = 0
 
-/** A running number draws itself, and leaves the row alone. */
-const PearlFigure = ({ of }: { of: (typeof keys)[number] }) => Math.round(amounts[of] * 100)
+/** Pearls come, go and make room on springs, so any of them can turn round at any moment. */
+interface Spring {
+  at: number
+  speed: number
+}
+
+const pearls = reactive(
+  keys.map((key) => ({
+    key,
+    /** How much of it is there. */
+    there: { at: 0, speed: 0 },
+    /** How far the row is open for it. */
+    room: { at: wanted(key), speed: 0 },
+    /** Seconds until it comes: with the page, one comes after the other. */
+    wait: 0.42 + 0.13 * keys.filter(wanted).indexOf(key),
+  })),
+)
+
+/** How each pearl looks: how much of it is there, and how far the row has closed on either side. */
+const looks = computed(() =>
+  pearls.map(({ there }, index) => {
+    const closed = (row: typeof pearls) => row.reduce((sum, { room }) => sum + 1 - room.at, 0)
+    return {
+      '--there': there.at,
+      '--before': closed(pearls.slice(0, index)),
+      '--after': closed(pearls.slice(index + 1)),
+      visibility: there.at > 0 ? undefined : ('hidden' as const),
+      // The shadow of a pearl lies under the figure before it.
+      zIndex: -index,
+    }
+  }),
+)
+
+/** Takes a spring towards `to`. Without a pace it is there at once. */
+function swing(spring: Spring, to: number, pace: number, dt: number) {
+  let { at, speed } = spring
+  // Small steps keep it steady when a frame takes long.
+  for (let i = 0; i < 4; i++) {
+    speed += ((to - at) * pace - speed * 1.3) * pace * (dt / 4)
+    at += speed * (dt / 4)
+  }
+  const rests = !pace || Math.abs(to - at) + Math.abs(speed) < 0.002
+  Object.assign(spring, rests ? { at: to, speed: 0 } : { at, speed })
+}
 
 function draw(now: number) {
   raf = 0
@@ -43,9 +79,17 @@ function draw(now: number) {
     if (gap)
       amounts[key] = Math.abs(gap) < 0.001 ? props.settings[key] : amounts[key] + gap * follow
   }
+  for (const pearl of pearls) {
+    const to = wanted(pearl.key)
+    pearl.wait = still ? 0 : Math.max(0, pearl.wait - dt)
+    // One that has gone does not swing any further.
+    const gone = !to && pearl.there.at <= 0
+    swing(pearl.room, to, still ? 0 : 7, dt)
+    if (!pearl.wait) swing(pearl.there, to, still || gone ? 0 : 9, dt)
+  }
   for (const canvas of canvases.value) {
     const context = canvas.getContext('2d')
-    const key = present.value.find((item) => item === canvas.dataset.setting)
+    const key = pearls.find((item) => item.key === canvas.dataset.setting && item.there.at > 0)?.key
     const side = Math.round(canvas.clientWidth * Math.min(devicePixelRatio, 2))
     if (!context || !key || !side) continue
     if (canvas.width !== side) canvas.width = canvas.height = side
@@ -64,14 +108,8 @@ function wake() {
   raf = requestAnimationFrame(draw)
 }
 
-/** A pearl that goes is pinned to the page where it stands, so the others can close up. */
-function letGo(item: Element) {
-  if (item instanceof HTMLElement) item.style.left = `${item.offsetLeft}px`
-}
-
 watch(() => ({ ...props.settings }), wake, { flush: 'post' })
 onMounted(() => {
-  arriving = false
   reducedMotion.addEventListener('change', wake)
   // Zooming in asks for a finer picture, also of pearls that stand still.
   addEventListener('resize', wake)
@@ -85,42 +123,29 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <TransitionGroup
-    tag="dl"
-    name="pearl"
-    appear
-    class="setting-pearls"
-    aria-label="场景参数"
-    @before-leave="letGo"
-  >
-    <div
-      v-for="(key, index) in present"
-      :key="key"
-      :style="{ '--wait': arriving ? `${420 + index * 130}ms` : '0ms' }"
-    >
+  <dl class="setting-pearls" aria-label="场景参数">
+    <div v-for="(key, index) in keys" :key="key" :style="looks[index]">
       <dt>
         <span class="glass-pearl"><canvas ref="canvases" :data-setting="key"></canvas></span>
         <span>{{ key === 'rainIntensity' && snow ? '雪' : names[key] }}</span>
       </dt>
-      <dd><PearlFigure :of="key" /></dd>
+      <dd>{{ Math.round(amounts[key] * 100) }}</dd>
     </div>
-    <!-- Without any pearl the row keeps its height, and what stands around it keeps its place. -->
-    <div v-if="!present.length" key="none" class="setting-pearls__none" aria-hidden="true">
-      <dt><span class="glass-pearl"></span><span>光</span></dt>
-      <dd>0</dd>
-    </div>
-  </TransitionGroup>
+  </dl>
 </template>
 
 <style scoped>
 .setting-pearls {
+  --gap: clamp(18px, 2vw, 30px);
   display: flex;
-  gap: clamp(18px, 2vw, 30px);
+  gap: var(--gap);
+  isolation: isolate;
 }
 
-/* A pearl comes and goes by `translate` and `scale`, and glides to a new place by `transform`.
-   Neither cuts the other off. */
+/* Every pearl keeps its place in the row, so nothing around the row ever moves. When one goes, the
+   others glide together over the place it leaves. */
 .setting-pearls > div {
+  --glide: calc((var(--after) - var(--before)) / 2);
   position: relative;
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -131,11 +156,9 @@ onBeforeUnmount(() => {
   text-shadow:
     0 0 3px #05070dcc,
     0 1px 12px #000a;
-  transition:
-    opacity 600ms ease-out var(--wait),
-    translate 900ms cubic-bezier(0.22, 1.3, 0.36, 1) var(--wait),
-    scale 900ms cubic-bezier(0.22, 1.3, 0.36, 1) var(--wait),
-    transform 620ms cubic-bezier(0.22, 1.2, 0.36, 1);
+  opacity: var(--there);
+  translate: calc(var(--glide) * (100% + var(--gap))) calc((1 - var(--there)) * 16px);
+  scale: calc(0.72 + 0.28 * var(--there));
 }
 
 /* A soft shadow under the figures, for the bright windows behind them. */
@@ -148,27 +171,6 @@ onBeforeUnmount(() => {
   height: 46px;
   background: radial-gradient(closest-side, #05070dbf, #05070d80 55%, transparent);
   content: '';
-}
-
-.setting-pearls > .setting-pearls__none {
-  visibility: hidden;
-}
-
-.setting-pearls > .pearl-enter-from {
-  opacity: 0;
-  translate: 0 16px;
-  scale: 0.72;
-}
-
-.setting-pearls > .pearl-leave-active {
-  position: absolute;
-  transition: 420ms ease-in;
-}
-
-.setting-pearls > .pearl-leave-to {
-  opacity: 0;
-  translate: 0 12px;
-  scale: 0.7;
 }
 
 .setting-pearls dt {
@@ -210,10 +212,17 @@ canvas {
   height: 100%;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .setting-pearls > div,
-  .setting-pearls > .pearl-leave-active {
-    transition: none;
+/* The studio puts the row at the left edge of a phone and closes it up to there. When the phone lies
+   on its side, the row is at the right edge. */
+@media (max-width: 720px) {
+  .setting-pearls > div {
+    --glide: calc(0 - var(--before));
+  }
+}
+
+@media (max-height: 564px) and (orientation: landscape) {
+  .setting-pearls > div {
+    --glide: var(--after);
   }
 }
 </style>

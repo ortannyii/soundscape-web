@@ -283,6 +283,7 @@ onBeforeUnmount(() => titles.dispose())
   }
   .studio-mixer {
     width: auto;
+    margin-left: auto;
   }
   .studio-page__title {
     font-size: clamp(34px, 10svh, 48px);
