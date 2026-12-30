@@ -318,9 +318,10 @@ export function createCityRain(cover: HTMLImageElement, initial: SceneSettings):
       rainfall.draw(back, 0, view)
       rainfall.draw(back, 1, view)
       back.globalCompositeOperation = 'source-over'
+      // The drops show the city upside down, so they lie with it: light laid over one colours both.
+      drawBeads(back)
+      drawRunners(back)
       rainfall.draw(front, 2, view)
-      drawBeads(front)
-      drawRunners(front)
     },
   }
 }

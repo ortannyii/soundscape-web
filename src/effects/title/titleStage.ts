@@ -65,8 +65,14 @@ interface Mote {
   from: Host
   /** Where the grains lie on the title, which loses its ink there when they leave. */
   grains?: readonly Point[]
-  /** It gathers with others at this point, at this time. */
-  heir?: Point & { readonly at: number }
+  /** It gathers with others where a pen starts. */
+  heir?: Start
+}
+
+/** Where on a title a pen starts, and when. */
+interface Start extends Point {
+  readonly host: Host
+  readonly at: number
 }
 
 const MOTE_LIMIT = 4000
@@ -165,7 +171,7 @@ export function createTitleStage({ reach = Infinity } = {}) {
   const sizeOf = (host: Host) => Math.min(1.15, Math.max(0.5, host.ink.em / 190))
 
   /** Finds the place of a title in the stage, whatever transforms are running around it. */
-  function measure(host: Host) {
+  function locate(host: Host) {
     host.x = host.y = 0
     let at: Element | null = host.root
     while (at instanceof HTMLElement && at !== root) {
@@ -173,6 +179,10 @@ export function createTitleStage({ reach = Infinity } = {}) {
       host.y += at.offsetTop
       at = at.offsetParent
     }
+  }
+
+  function measure(host: Host) {
+    locate(host)
     const em = parseFloat(getComputedStyle(host.root).fontSize)
     if (em && em !== host.ink.em) host.ink.resize(em, Math.min(devicePixelRatio, 2))
   }
@@ -215,7 +225,7 @@ export function createTitleStage({ reach = Infinity } = {}) {
   }
 
   /** Readies the pens of a title and returns where and when each of them starts. */
-  function beginWriting(host: Host, delay: number) {
+  function beginWriting(host: Host, delay: number): Start[] {
     const starts = host.ink.begin(delay)
     setWritten(host, false)
     host.leaving = -1
@@ -231,7 +241,7 @@ export function createTitleStage({ reach = Infinity } = {}) {
     companion.tracing = undefined
     return starts.map((start, i) => {
       const [x, y] = host.ink.startOf(i)
-      return { x: host.x + x, y: host.y + y, at: clock + start }
+      return { host, x, y, at: clock + start }
     })
   }
 
@@ -358,8 +368,8 @@ export function createTitleStage({ reach = Infinity } = {}) {
       if (mote.heir && left < GATHER_SECONDS) {
         const pull = smooth(1 - left / GATHER_SECONDS)
         const soon = Math.max(left, 0.03)
-        mote.vx += ((mote.heir.x - mote.x) / soon - mote.vx) * pull
-        mote.vy += ((mote.heir.y - mote.y) / soon - mote.vy) * pull
+        mote.vx += ((mote.heir.host.x + mote.heir.x - mote.x) / soon - mote.vx) * pull
+        mote.vy += ((mote.heir.host.y + mote.heir.y - mote.y) / soon - mote.vy) * pull
       }
       mote.x += mote.vx * dt
       mote.y += mote.vy * dt
@@ -509,10 +519,15 @@ export function createTitleStage({ reach = Infinity } = {}) {
     const dt = previous === undefined ? 0 : Math.min(0.05, Math.max(0, (now - previous) / 1000))
     previous = now
     clock += dt
-    context.setTransform(scale, 0, 0, scale, 0, 0)
+    // Wiped by its own size: rounding can make the canvas a little larger than `width` by `height`.
+    context.setTransform(1, 0, 0, 1, 0, 0)
     context.globalCompositeOperation = 'source-over'
-    context.clearRect(0, 0, width, height)
+    context.clearRect(0, 0, context.canvas.width, context.canvas.height)
+    context.setTransform(scale, 0, 0, scale, 0, 0)
     context.globalCompositeOperation = 'lighter'
+    // The page can push a title to another place while its light is at work.
+    const host = hosts.get(current)
+    if (host) locate(host)
     stepTitles(dt)
     stepMotes(dt)
     stepPens(dt)
