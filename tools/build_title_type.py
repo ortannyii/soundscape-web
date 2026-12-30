@@ -1,15 +1,21 @@
 """Prepares the site's display type. Needs Python 3 with fonttools, brotli, numpy and Pillow.
 
+After new Chinese text:
+
+    python tools/build_title_type.py NotoSerifSC-VF.ttf
+
+  public/fonts/noto-*.woff2       web fonts: a small one with the characters in the source, and "more"
+                                  with the other common ones, which browsers fetch only when needed
+
+After adding a scene (extend ORDER and WORDS), these as well:
+
     python tools/build_title_type.py NotoSerifSC-VF.ttf CormorantGaramond.ttf CormorantGaramond-Italic.ttf
 
-Writes:
-  src/data/titleGlyphs.ts   the scene titles as brush strokes, in writing order, for the title effect
-  public/fonts/*.woff2      web fonts: small ones with the characters in the source, and "more" with the
-                            other common ones, which browsers fetch only when a page needs them
+  src/data/titleGlyphs.ts         the scene titles as brush strokes, in writing order
+  public/fonts/cormorant-*.woff2  the Latin letters
 
-Run it again after adding a scene (extend ORDER and WORDS) or new Chinese headings. The variable
-fonts are open source (SIL OFL 1.1): Noto Serif SC ships with Windows 11, Cormorant Garamond is at
-github.com/google/fonts/tree/main/ofl/cormorantgaramond.
+The variable fonts are open source (SIL OFL 1.1). Windows 11 has the first one in C:\\Windows\\Fonts,
+Cormorant Garamond is at github.com/google/fonts/tree/main/ofl/cormorantgaramond.
 """
 
 import heapq
@@ -54,6 +60,12 @@ LETTERS = {
     'd': '0o1 2', 'e': '0', 'g': '1o2 0 3', 'h': '0 1', 'i': '0 + 1', 'n': '1 0', 'o': '0o1',
     'r': '1 0', 's': '0', 't': '0 + 1', 'u': '0 1', 'y': '1 0',
 }  # fmt: skip
+# Characters of the parts still to come: sound, times of day, focus timer and statistics.
+COMING = (
+    '三么义之乐习五什仅今任份休余使例倒偏停允元减击别剩副加务动势包化历原及另史同向吧含启告周四围图多天如始完定对'
+    '少屏差弃态息情想成截报据效昨显暂暮曦月期权束构果查标核检步段每浅添点热版生留番目看短示稿空章第简算系素累组结'
+    '置至范茄草触许设详趋跟轨轮轻载输达连退适配钟长限随隐零颜'
+)
 
 
 def cut(path, text, weight, keep_names=True):
@@ -66,6 +78,16 @@ def cut(path, text, weight, keep_names=True):
     subsetter.populate(text=text)
     subsetter.subset(font)
     return instantiateVariableFont(font, {'wght': weight})
+
+
+def full_height_figures(font):
+    """Cormorant's own figures rise and hang like small letters, which looks broken beside Chinese."""
+    table = font['GSUB'].table
+    for index in {i for f in table.FeatureList.FeatureRecord if f.FeatureTag == 'lnum' for i in f.Feature.LookupListIndex}:
+        for sub in table.LookupList.Lookup[index].SubTable:
+            tall = getattr(sub, 'ExtSubTable', sub).mapping
+            for characters in font['cmap'].tables:
+                characters.cmap = {code: tall.get(name, name) for code, name in characters.cmap.items()}
 
 
 def contours(font, character):
@@ -304,9 +326,7 @@ def common_characters():
     return {code.decode('gb2312') for code in codes if code <= b'\xd7\xf9'}
 
 
-def main():
-    noto, upright, italic = sys.argv[1:4]
-    extra = set(sys.argv[4]) if len(sys.argv) > 4 else set()
+def write_titles(noto, italic):
     titles = cut(noto, ''.join(ORDER), TITLE_WEIGHT)
     words = cut(italic, ''.join(WORDS), WORD_WEIGHT)
     rows = [f'  {c}: {{ width: 1000, strokes: {json.dumps(character_strokes(titles, c), separators=(",", ":"))} }},' for c in ORDER]
@@ -324,19 +344,31 @@ def main():
         encoding='utf-8',
         newline='\n',
     )
+
+
+def write_font(name, font):
+    font.flavor = 'woff2'
+    target = ROOT / f'public/fonts/{name}.woff2'
+    font.save(target)
+    print(f'{target.name}: {len(font.getBestCmap())} characters, {target.stat().st_size / 1024:.0f} KB')
+
+
+def main():
+    if len(sys.argv) not in (2, 4):
+        sys.exit(__doc__)
+    noto, *cormorant = sys.argv[1:]
+    chinese = site_text() | set(COMING)
+    write_font('noto-serif-sc-500', cut(noto, ''.join(sorted(chinese)), 500))
+    write_font('noto-serif-sc-500-more', cut(noto, ''.join(sorted(common_characters() - chinese)), 500))
+    if not cormorant:
+        return
+    upright, italic = cormorant
+    write_titles(noto, italic)
     latin = ''.join(map(chr, range(0x20, 0x7F))) + '’–·%'
-    chinese = site_text() | extra
-    for name, source, text, weight in (
-        ('noto-serif-sc-500', noto, ''.join(sorted(chinese)), 500),
-        ('noto-serif-sc-500-more', noto, ''.join(sorted(common_characters() - chinese)), 500),
-        ('cormorant-garamond-500', upright, latin, 500),
-        ('cormorant-garamond-italic-400', italic, latin, 400),
-    ):
-        font = cut(source, text, weight)
-        font.flavor = 'woff2'
-        target = ROOT / f'public/fonts/{name}.woff2'
-        font.save(target)
-        print(f'{target.name}: {len(font.getBestCmap())} characters, {target.stat().st_size / 1024:.0f} KB')
+    for name, source, weight in (('500', upright, 500), ('italic-400', italic, 400)):
+        font = cut(source, latin, weight)
+        full_height_figures(font)
+        write_font(f'cormorant-garamond-{name}', font)
 
 
 if __name__ == '__main__':

@@ -98,9 +98,9 @@ function closeFromBackdrop(event: MouseEvent) {
 
 .confirm-dialog h2 {
   margin-top: 3px;
+  font-family: var(--font-display);
   font-size: 23px;
-  font-weight: 660;
-  letter-spacing: -0.035em;
+  font-weight: 500;
 }
 
 .confirm-dialog p {
@@ -127,8 +127,10 @@ function closeFromBackdrop(event: MouseEvent) {
   background: #40202f;
   border: 1px solid #ff9fb86b;
   border-radius: 10px;
-  font-size: 14px;
-  font-weight: 700;
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
   transition:
     background 160ms ease,
     border-color 160ms ease,

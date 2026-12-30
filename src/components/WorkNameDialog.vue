@@ -134,10 +134,10 @@ function submit() {
 }
 
 .work-dialog__head h2 {
+  font-family: var(--font-display);
   font-size: 26px;
-  font-weight: 670;
+  font-weight: 500;
   line-height: 1.2;
-  letter-spacing: -0.045em;
 }
 
 .work-dialog__hint {
