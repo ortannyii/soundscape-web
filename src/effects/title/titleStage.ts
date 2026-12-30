@@ -82,6 +82,9 @@ const GATHER_SECONDS = 0.62
 const LEAVE_SECONDS = 0.95
 
 const random = (from: number, to: number) => from + Math.random() * (to - from)
+/** The nearest place on a page of this size, with a margin at its edges. */
+const inside = (at: number, size: number, margin = 0) =>
+  Math.min(size - margin, Math.max(margin, at))
 const pick = <T>(items: readonly T[]): T => items[Math.floor(Math.random() * items.length)]
 
 const lights = new Map<string, HTMLCanvasElement>()
@@ -152,8 +155,8 @@ export function createTitleStage({ reach = Infinity } = {}) {
     until: 0,
     tracing: undefined as undefined | { part: number; stroke: number; from: number; for: number },
   }
-  /** Where the current title was in the last frame, and its size. */
-  const home = { id: '', x: 0, y: 0, em: 1 }
+  /** The box of the current title in the last frame. */
+  const home = { id: '', x: 0, y: 0, wide: 1, high: 1 }
   /** Made when it is needed, because a browser that cannot draw still shows the page. */
   let spot: ReturnType<typeof makeCanvas> | undefined
   let pens: PenLight[] = []
@@ -190,18 +193,19 @@ export function createTitleStage({ reach = Infinity } = {}) {
     if (em && em !== host.ink.em) host.ink.resize(em, Math.min(devicePixelRatio, 2))
   }
 
-  /** When the page moves or resizes a title, its light keeps its place on the letters. */
+  /** When the page moves a title, or gives it another size or shape, its light goes with it. */
   function carryLight(host: Host) {
-    const { x, y } = host
-    const { em } = host.ink
-    if (home.id === current && (x !== home.x || y !== home.y || em !== home.em)) {
-      const grown = em / home.em
-      companion.x = x + (companion.x - home.x) * grown
-      companion.y = y + (companion.y - home.y) * grown
-      companion.targetX = x + (companion.targetX - home.x) * grown
-      companion.targetY = y + (companion.targetY - home.y) * grown
+    const wide = Math.max(1, host.root.clientWidth)
+    const high = Math.max(1, host.root.clientHeight)
+    if (home.id === current) {
+      const across = (x: number) => inside(host.x + ((x - home.x) / home.wide) * wide, width)
+      const down = (y: number) => inside(host.y + ((y - home.y) / home.high) * high, height)
+      companion.x = across(companion.x)
+      companion.y = down(companion.y)
+      companion.targetX = across(companion.targetX)
+      companion.targetY = down(companion.targetY)
     }
-    Object.assign(home, { id: current, x, y, em })
+    Object.assign(home, { id: current, x: host.x, y: host.y, wide, high })
   }
 
   function setWritten(host: Host, written: boolean) {
@@ -451,11 +455,13 @@ export function createTitleStage({ reach = Infinity } = {}) {
         companion.tracing = { part, stroke, from: clock, for: seconds }
       } else {
         companion.until = clock + random(1.3, 2.6)
-        const inside = (at: number, size: number) => Math.min(size - em / 3, Math.max(em / 3, at))
-        companion.targetX = inside(host.x + random(-0.25, 1.15) * boxWidth, width)
-        companion.targetY = inside(host.y + random(-0.3, 1.1) * boxHeight, height)
+        companion.targetX = host.x + random(-0.25, 1.15) * boxWidth
+        companion.targetY = host.y + random(-0.3, 1.1) * boxHeight
       }
     }
+    // Here and not above, because the page can change on the way.
+    companion.targetX = inside(companion.targetX, width, em / 3)
+    companion.targetY = inside(companion.targetY, height, em / 3)
     return { pull: 7, drag: 4.2, warmth: 0.45 }
   }
 
@@ -498,6 +504,12 @@ export function createTitleStage({ reach = Infinity } = {}) {
   function stepCompanion(dt: number) {
     const host = hosts.get(current)
     if (!host) return
+    if (host.written && companion.level < 0.02) {
+      // No pen has left it here, because the title was shown at once. It lights up in the middle.
+      companion.x = host.x + host.root.clientWidth / 2
+      companion.y = host.y + host.root.clientHeight / 2
+      companion.vx = companion.vy = companion.until = 0
+    }
     const wanted = host.written ? 1 : 0
     companion.level += (wanted - companion.level) * (1 - Math.exp(-dt * (wanted ? 1.8 : 7)))
     if (!host.written && companion.level < 0.02) return
@@ -537,6 +549,7 @@ export function createTitleStage({ reach = Infinity } = {}) {
     const dt = previous === undefined ? 0 : Math.min(0.05, Math.max(0, (now - previous) / 1000))
     previous = now
     clock += dt
+    fitPage()
     // Wiped by its own size: rounding can make the canvas a little larger than `width` by `height`.
     context.setTransform(1, 0, 0, 1, 0, 0)
     context.globalCompositeOperation = 'source-over'
@@ -563,20 +576,25 @@ export function createTitleStage({ reach = Infinity } = {}) {
     }
   }
 
-  function resize() {
+  /** Follows the size of the page. A new size empties the canvas, so a frame looks for it first. */
+  function fitPage() {
     if (!root || !context) return
-    const { canvas } = context
-    width = root.clientWidth
-    height = root.clientHeight
-    if (!width || !height) return
+    const { clientWidth, clientHeight } = root
+    if (!clientWidth || !clientHeight || (clientWidth === width && clientHeight === height)) return
+    width = clientWidth
+    height = clientHeight
     scale = Math.min(devicePixelRatio, 1.25, Math.sqrt(2_080_000 / (width * height)))
-    canvas.width = Math.round(width * scale)
-    canvas.height = Math.round(height * scale)
+    context.canvas.width = Math.round(width * scale)
+    context.canvas.height = Math.round(height * scale)
     for (const host of hosts.values()) measure(host)
+    // On a page of another size the pointer is no longer where it was.
+    pointer.at = -Infinity
   }
 
   /** Shows a title at once, without anything moving. */
   function show(id: string) {
+    // The light of another title goes out, and does not look for its strokes in this one.
+    if (id !== current) Object.assign(companion, { level: 0, tracing: undefined })
     current = id
     motes.length = 0
     pens = []
@@ -621,9 +639,10 @@ export function createTitleStage({ reach = Infinity } = {}) {
       element.addEventListener('pointerdown', follow, options)
       element.addEventListener('pointerleave', () => (pointer.at = -Infinity), options)
       preference.addEventListener('change', followPreference, { signal: events.signal })
-      observer = new ResizeObserver(resize)
+      // Without a frame running, as with reduced motion, the titles still have to fit.
+      observer = new ResizeObserver(fitPage)
       observer.observe(element)
-      resize()
+      fitPage()
       wake()
     },
 
