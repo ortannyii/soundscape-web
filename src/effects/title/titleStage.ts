@@ -591,6 +591,12 @@ export function createTitleStage({ reach = Infinity } = {}) {
     pointer.at = -Infinity
   }
 
+  /** Without a frame running, as with reduced motion, this alone keeps the titles sharp. */
+  function fitTitles() {
+    fitPage()
+    for (const host of hosts.values()) measure(host)
+  }
+
   /** Shows a title at once, without anything moving. */
   function show(id: string) {
     // The light of another title goes out, and does not look for its strokes in this one.
@@ -639,9 +645,10 @@ export function createTitleStage({ reach = Infinity } = {}) {
       element.addEventListener('pointerdown', follow, options)
       element.addEventListener('pointerleave', () => (pointer.at = -Infinity), options)
       preference.addEventListener('change', followPreference, { signal: events.signal })
-      // Without a frame running, as with reduced motion, the titles still have to fit.
-      observer = new ResizeObserver(fitPage)
+      // The titles too, because their size can follow that of the page a frame later.
+      observer = new ResizeObserver(fitTitles)
       observer.observe(element)
+      for (const host of hosts.values()) observer.observe(host.root)
       fitPage()
       wake()
     },
@@ -652,6 +659,7 @@ export function createTitleStage({ reach = Infinity } = {}) {
       dustOf(title.palette.dust)
       const replaced = hosts.get(id)
       hosts.set(id, host)
+      observer?.observe(host.root)
       if (root) measure(host)
       setWritten(host, false)
       if (replaced && id === current) show(id)
