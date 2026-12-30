@@ -451,6 +451,7 @@
   position: relative;
   display: flex;
   align-items: center;
+  justify-self: center;
   gap: 19px;
   border-radius: 40px;
   color: #f7f5fa;
@@ -479,6 +480,7 @@
   animation: pearl-halo 5.5s ease-in-out infinite;
 }
 .selector-enter__label {
+  white-space: nowrap;
   transition:
     transform 520ms cubic-bezier(0.22, 1, 0.36, 1),
     color 300ms ease;
@@ -673,6 +675,24 @@
   .selector-enter {
     --orb-size: 54px;
     font-size: 17px;
+  }
+}
+
+/* The narrowest phones, and a laptop zoomed in to 400 %. */
+@media (max-width: 355px) {
+  .selector-footer {
+    gap: 8px;
+  }
+  .selector-pearls {
+    gap: 7px;
+  }
+  .selector-pearl {
+    width: 32px;
+  }
+  .selector-enter {
+    --orb-size: 48px;
+    gap: 6px;
+    font-size: 14px;
   }
 }
 
