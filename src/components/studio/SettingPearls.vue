@@ -4,7 +4,7 @@ import { pearlPainters } from '../../effects/studio/pearls'
 import type { SceneSettings } from '../../types/scene'
 
 /** A scene's settings as weather under glass. Change `settings` at any time and they follow. */
-const props = defineProps<{ settings: Readonly<SceneSettings> }>()
+const props = defineProps<{ settings: Readonly<SceneSettings>; snow?: boolean }>()
 
 const names = { rainIntensity: '雨', windIntensity: '风', lightIntensity: '光' } as const
 const keys = Object.keys(names) as (keyof SceneSettings)[]
@@ -69,7 +69,7 @@ onBeforeUnmount(() => {
     <div v-for="(key, index) in present" :key="key" :style="{ '--order': index }">
       <dt>
         <span class="glass-pearl"><canvas ref="canvases" :data-setting="key"></canvas></span>
-        <span>{{ names[key] }}</span>
+        <span>{{ key === 'rainIntensity' && snow ? '雪' : names[key] }}</span>
       </dt>
       <dd>{{ Math.round(amounts[key] * 100) }}</dd>
     </div>

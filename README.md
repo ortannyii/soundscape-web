@@ -4,6 +4,8 @@ SoundScape 声境 | 沉浸式交互声景创作平台 | 2026年秋 南开大学�
 
 SoundScape 是一个面向学习、工作和休息场景的沉浸式声景创作项目。A 阶段交付响应式首页、三个全屏场景的选择体验和可按 ID 打开的工作台入口。场景列表仍提供搜索、筛选、排序、预览和收藏。
 
+工作台可以调节降雨、风力与光照强度并实时预览，调好的参数可以命名保存到「我的声境」；已保存的作品支持重新打开、重命名、搜索、筛选、排序和删除。
+
 首页采用深色渐变，叠加 WebGL 发光花穗和前景花瓣。鼠标靠近花穗时可推开并提亮它们，悬停圆形入口时光点会散开。点击「探索场景」会播放约 2.2 秒的页面转场。Canvas 采样标题字形，文字光点与首页花穗汇入漩涡，入口覆盖屏幕后进入午夜都市。系统减少动态效果模式使用短淡入淡出，直接访问 `/explore` 保持普通入口。
 
 Explore 的午夜都市会出现穿过标题的流星，极地木屋的三层雪花会随指针和触摸偏移，静谧森林有细雨、沿溪流移动的水雾和林间柔光。极地木屋中点击画面空白处可激起短暂的雪花波纹。
@@ -30,18 +32,18 @@ npm run build
 
 ## 页面与数据
 
-| 路由                      | 用途                                     |
-| ------------------------- | ---------------------------------------- |
-| `/`                       | 品牌首页与进入探索的入口                 |
-| `/explore`                | 午夜都市、极地木屋和静谧森林的全屏选景   |
-| `/explore?view=library`   | 搜索、筛选、排序、预览和收藏场景预设     |
-| `/explore?view=favorites` | 浏览已收藏的场景预设                     |
-| `/studio/:id`             | 按场景 ID 打开工作台，显示对应场景的预览 |
-| `/collection`             | 作品管理的接入入口                       |
-| `/focus`                  | 专注模式的接入入口                       |
-| `/analytics`              | 专注统计的接入入口                       |
+| 路由                      | 用途                                                     |
+| ------------------------- | -------------------------------------------------------- |
+| `/`                       | 品牌首页与进入探索的入口                                 |
+| `/explore`                | 午夜都市、极地木屋和静谧森林的全屏选景                   |
+| `/explore?view=library`   | 搜索、筛选、排序、预览和收藏场景预设                     |
+| `/explore?view=favorites` | 浏览已收藏的场景预设                                     |
+| `/studio/:id`             | 按场景 ID 打开工作台：调节参数、实时预览、保存或更新作品 |
+| `/collection`             | 我的声境：搜索、筛选、排序、重命名、删除与重新打开作品   |
+| `/focus`                  | 专注模式的接入入口                                       |
+| `/analytics`              | 专注统计的接入入口                                       |
 
-`src/data/scenes.ts` 提供本地 Mock 场景，`src/types/scene.ts` 定义场景字段。探索页的收藏使用 Pinia 和浏览器 `localStorage`，以 `soundscape:favorites:v1` 保存场景 ID 列表。创作作品的参数和存档由 D 阶段接入。
+`src/data/scenes.ts` 提供本地 Mock 场景，`src/types/scene.ts` 定义场景字段。探索页的收藏使用 Pinia 和浏览器 `localStorage`，以 `soundscape:favorites:v1` 保存场景 ID 列表。作品存档使用 Pinia 和浏览器 `localStorage`，以 `soundscape:works:v1` 保存名称、场景 ID、三个参数快照与时间；工作台可以用 `?work=<作品 ID>` 打开已保存的作品。
 
 全屏选景支持按钮、左右方向键和横向滑动。`SceneTransition.ts` 用 GSAP 实现约 1.3 秒的雾化溶解。场景加载时预先生成失焦缩略图，转场时通过透明度和位移叠加薄雾与失焦画面。B 可在 `SceneVisual.vue` 的 `renderer` 插槽中接入正式渲染，读取场景、激活状态、减少动态效果和转场进度。
 
@@ -66,6 +68,31 @@ npm run build
 4. 在 `/explore` 切换三个场景，移动指针，确认标题写完后仍有一点光跟随。点击「走进去」，确认进入对应的工作台。
 5. 运行 `node --test`。
 
+## D 模块说明与验收
+
+工作台 `/studio/:id` 可以调节降雨、风力与光照强度，预览随参数变化（当前为占位预览，B 接入正式画面后读取同一份设置）。「保存作品」会校验名称并保存当前场景与参数，从「我的声境」重新打开时恢复保存时的数值。作品可以重命名、删除，列表支持按名称搜索、按场景筛选和排序。参数接口、存储格式与交接说明见 [D 模块：工作台与作品管理](docs/studio-works.md)。
+
+1. 打开 `/studio/midnight-city`，调高降雨、降低光照，点「保存作品」。不填名称或超过 30 个字时应提示；填写名称后保存。
+2. 刷新页面，从「我的声境」打开该作品，确认三个滑块与保存时一致；调整参数后「保存修改」，确认同一作品被更新。
+3. 在「我的声境」搜索、筛选、排序、重命名作品；删除时出现确认框，确认后作品移除并回到空状态。
+4. 打开 `/studio/midnight-city?work=不存在的ID`，确认提示后恢复场景默认值。在 375px 宽度下展开底部面板，确认滑块与保存按钮可用。
+5. 运行 `npm test`。
+
+## D → B 交接
+
+D 模块已合并到 `main`，合并提交为 `3b176af`（PR #1，包含 `b55293f` 数据层与测试、`557f0fa` 工作台调节与保存、`f8096a5` 我的声境、`661bee7` 文档）。
+
+- 启动方式：拉取 `main` 后执行 `npm install`、`npm run dev`，打开 [http://127.0.0.1:5173/studio/midnight-city](http://127.0.0.1:5173/studio/midnight-city)。
+- 参数接口：工作台的实时参数在 `useSceneStore().settings`（`rainIntensity`、`windIntensity`、`lightIntensity`，取值 0–1），滑块会实时写入；参数约定和存储格式见 [D 模块：工作台与作品管理](docs/studio-works.md)。
+- 接入正式画面：把 `StudioView.vue` 中的 `<StudioPreview>` 换成 `SceneCanvas`，传入 `:scene-id="scene.id"`、`:cover="scene.cover"`、`:settings="sceneStore.settings"`；`SettingPearls` 同样读取 `sceneStore.settings`。`StudioControls` 和作品保存流程不需要改动。
+- 本阶段验收：
+  1. 在 `/studio/midnight-city` 拖动三个滑块，占位预览与数值同步变化；「恢复默认」可用，参数改动后底部有未保存提示。
+  2. 保存作品时，空名称或超过 30 个字会出现提示；保存后地址栏带 `?work=`，刷新或从「我的声境」重新打开时，三个滑块恢复为保存值；「保存修改」更新原作品。
+  3. 在「我的声境」搜索、按场景筛选、切换三种排序、重命名、删除确认，以及无结果时清除筛选都正常。
+  4. `/studio/arctic-cabin` 的 `rainIntensity` 显示为「降雪强度」，默认 0% / 40% / 65%；`/studio/midnight-city?work=不存在` 会给出提示并恢复默认值。
+  5. 375px 宽度下底部面板可展开并操作；`npm test`、`npm run lint`、`npm run build` 通过。
+- 合并注意：B 分支合并到 `main` 时，`src/views/StudioView.vue` 会有内容冲突（`src/styles/base.css`、`src/components/SiteHeader.vue` 也可能冲突），按 `docs/studio-works.md` 的说明手工合并。
+
 ## 小组分工
 
 | 顺序 | 工作                                             |
@@ -76,7 +103,7 @@ npm run build
 | C    | 音轨播放、混音与加载异常处理                     |
 | E    | 专注计时与记录、移动端验收和最终构建             |
 
-下一阶段按 [A → D 交接说明](docs/handoff-a-to-d.md) 接入工作台和作品功能。
+工作台的参数约定、作品存储与后续交接见 [D 模块：工作台与作品管理](docs/studio-works.md)。
 
 ## 素材来源
 
