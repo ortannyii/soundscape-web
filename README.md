@@ -58,19 +58,20 @@ npm run build
 
 ## B 模块说明与验收
 
-工作台 `/studio/:id` 的三个场景用 Canvas 2D 实时绘制，读取降雨、风力和光照三个参数。画布组件是 `src/components/studio/SceneCanvas.vue`，三个场景的绘制代码在 `src/effects/studio/`。参数对应的画面、接入方式和交接说明见 [B 模块：场景画面](docs/studio-scenes.md)。
+工作台 `/studio/:id` 的三个场景用 Canvas 2D 实时绘制，跟随 D 的降雨、风力和光照滑块变化。画布组件是 `src/components/studio/SceneCanvas.vue`，三个场景的绘制代码在 `src/effects/studio/`。参数对应的画面、接入方式和交接说明见 [B 模块：场景画面](docs/studio-scenes.md)。
 
 探索页和工作台的场景标题由光按笔顺写出，切换场景时散成光尘，再写出下一个标题。代码在 `src/effects/title/`。
 
 1. 依次打开 `/studio/midnight-city`、`/studio/arctic-cabin` 和 `/studio/quiet-forest`，确认雨、雪、落叶和光影在动。
-2. 缩放窗口、切到其他标签页再返回，画面保持完整并继续播放。
-3. 系统开启减少动态效果后重新打开，画面静止。
-4. 在 `/explore` 切换三个场景，移动指针，确认标题写完后仍有一点光跟随。点击「走进去」，确认进入对应的工作台。
-5. 运行 `node --test`。
+2. 拖动三个滑块，确认画面和玻璃珠实时变化。在午夜都市调高降雨，雨丝和玻璃上的水珠随之变多。
+3. 保存作品后刷新，或从「我的声境」重新打开，画面恢复为保存时的样子。
+4. 缩放窗口、切到其他标签页再返回，画面保持完整并继续播放。系统开启减少动态效果后重新打开，画面静止，滑块仍能改变画面。
+5. 在 `/explore` 切换三个场景，移动指针，确认标题写完后仍有一点光跟随。点击「走进去」，确认进入对应的工作台。
+6. 运行 `npm test`。
 
 ## D 模块说明与验收
 
-工作台 `/studio/:id` 可以调节降雨、风力与光照强度，预览随参数变化（当前为占位预览，B 接入正式画面后读取同一份设置）。「保存作品」会校验名称并保存当前场景与参数，从「我的声境」重新打开时恢复保存时的数值。作品可以重命名、删除，列表支持按名称搜索、按场景筛选和排序。参数接口、存储格式与交接说明见 [D 模块：工作台与作品管理](docs/studio-works.md)。
+工作台 `/studio/:id` 可以调节降雨、风力与光照强度，画面由 B 模块绘制，随参数实时变化。「保存作品」会校验名称并保存当前场景与参数，从「我的声境」重新打开时恢复保存时的数值。作品可以重命名、删除，列表支持按名称搜索、按场景筛选和排序。参数接口、存储格式与交接说明见 [D 模块：工作台与作品管理](docs/studio-works.md)。
 
 1. 打开 `/studio/midnight-city`，调高降雨、降低光照，点「保存作品」。不填名称或超过 30 个字时应提示；填写名称后保存。
 2. 刷新页面，从「我的声境」打开该作品，确认三个滑块与保存时一致；调整参数后「保存修改」，确认同一作品被更新。
@@ -92,6 +93,19 @@ D 模块已合并到 `main`，合并提交为 `3b176af`（PR #1，包含 `b55293
   4. `/studio/arctic-cabin` 的 `rainIntensity` 显示为「降雪强度」，默认 0% / 40% / 65%；`/studio/midnight-city?work=不存在` 会给出提示并恢复默认值。
   5. 375px 宽度下底部面板可展开并操作；`npm test`、`npm run lint`、`npm run build` 通过。
 - 合并注意：B 分支合并到 `main` 时，`src/views/StudioView.vue` 会有内容冲突（`src/styles/base.css`、`src/components/SiteHeader.vue` 也可能冲突），按 `docs/studio-works.md` 的说明手工合并。
+
+## B → C 交接
+
+B 模块在分支 `feat/b-scenes`，已包含 D 合并后的 `main`。
+
+- 启动方式：合并后拉取 `main`，执行 `npm install`、`npm run dev`，打开 [http://127.0.0.1:5173/studio/midnight-city](http://127.0.0.1:5173/studio/midnight-city)。
+- 参数：声音和画面读取同一份 `useSceneStore().settings`。极地木屋的 `rainIntensity` 是降雪量，不要接雨声。画面跟上参数的速度见 [B 模块：场景画面](docs/studio-scenes.md)的「交给 C」。
+- 播放控件：放进 `StudioView.vue` 的 `studio-page__intro`，在标题下面，标题的光会自己跟上新位置。
+- 本阶段验收：按上面「B 模块说明与验收」的 6 步操作，`npm test`、`npm run lint`、`npm run build` 通过。
+- 合并注意：
+  - B 的 PR 请选「Create a merge commit」。E 的整合分支里已有 B 的提交 `06e93db`，改用 squash 或 rebase 后 Git 认不出来，后续冲突会从 5 个文件变成 17 个。
+  - C 的 `feat/c-audio-mix` 会在 `SoundPanel.vue` 和 `StudioView.vue` 各有一处冲突。`SoundPanel.vue` 保留 C 的音轨列表。`StudioView.vue` 保留 B 的布局，把 `<ScenePlayback />` 放进 `studio-page__intro`。
+  - E 的 `integration/soundscape-final` 会在五个文件冲突。`StudioControls.vue`、`base.css` 和 `StudioView.vue` 整个取 E 的版本。`README.md` 和 `docs/studio-scenes.md` 只在标出冲突的地方取 E 的内容，其余保留，其中有更新后的字体说明。B 的修复在其他文件里，不会丢。
 
 ## 小组分工
 

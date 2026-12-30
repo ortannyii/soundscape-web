@@ -156,9 +156,11 @@ onBeforeUnmount(() => titles.dispose())
         <ArrowLeft :size="20" :stroke-width="1.6" aria-hidden="true" />
       </RouterLink>
       <div class="studio-page__content">
-        <div class="studio-page__title">
-          <h1 class="visually-hidden">{{ scene.title }}</h1>
-          <SceneTitle :scene="scene" upright="never" />
+        <div class="studio-page__intro">
+          <div class="studio-page__title">
+            <h1 class="visually-hidden">{{ scene.title }}</h1>
+            <SceneTitle :scene="scene" upright="never" />
+          </div>
         </div>
         <div class="studio-mixer">
           <SettingPearls
@@ -193,6 +195,9 @@ onBeforeUnmount(() => titles.dispose())
 <style scoped>
 .studio-page__content {
   padding-top: 32px;
+}
+.studio-page__intro {
+  min-width: 0;
 }
 .studio-mixer {
   display: grid;

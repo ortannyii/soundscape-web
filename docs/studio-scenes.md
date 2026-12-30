@@ -1,6 +1,6 @@
 # B 模块：场景画面
 
-工作台 `/studio/:id` 的背景由静态封面换成实时画面，三个场景都由 `SceneSettings` 的三个参数驱动。右下角的玻璃珠显示雨、风、光的数值。当前工作台还没有调节控件，所以画面和玻璃珠都按 `defaultSettings` 显示。
+工作台 `/studio/:id` 的背景是实时画面，三个场景都由 `SceneSettings` 的三个参数驱动。拖动 D 的滑块或恢复默认，画面都会平滑跟上。调节面板上方的玻璃珠用雨水、气流和火光显示同一组数值，极地木屋的第一颗珠子里是雪。
 
 ## 参数与画面
 
@@ -13,15 +13,17 @@
 ## 接入方式
 
 ```vue
-<SceneCanvas :scene-id="scene.id" :cover="scene.cover" :settings="settings" />
-<SettingPearls :settings="settings" />
+<SceneCanvas :scene-id="scene.id" :cover="scene.cover" :settings="sceneStore.settings" />
+<SettingPearls :settings="sceneStore.settings" :snow="scene.visualConfig.effect === 'snow'" />
 ```
 
-工作台接入控件后，把 `src/views/StudioView.vue` 中的两处 `scene.defaultSettings` 换成当前设置即可。`settings` 随时可以改，画面和玻璃珠会平滑跟上。打开已保存的作品时，画面直接从保存的参数开始。数值为 0 的参数不显示玻璃珠。
+`settings` 随时可以改，画面和玻璃珠会平滑跟上。打开已保存的作品时，画面直接从保存的参数开始。数值为 0 的参数不显示玻璃珠，整行的高度不变，页面不会跳动。
 
-工作台的新控件放在 `studio-page__content` 里，E 的“进入专注”按钮可以放在 `SettingPearls` 旁边。
+`src/views/StudioView.vue` 左侧是标题，右侧的 `studio-mixer` 里是玻璃珠和 D 的 `StudioControls`。页面移动或缩放标题时，标题的光会一起过去，在标题附近增减内容不用另外处理。D 阶段的占位预览 `StudioPreview.vue` 已不再使用。
 
 其他页面需要显示同一个作品时，也可以使用 `SceneCanvas`，把作品保存的参数传给 `settings`。
+
+要在画面上叠加天色，放在 `SceneCanvas` 的两层画布之间。远景和玻璃水珠画在下层，会一起变色，近处的雨雪在上层。
 
 `SceneCanvas` 负责加载封面、适配尺寸、在页面隐藏和转场时暂停。封面加载完成前、场景 ID 未知或浏览器无法绘制时，显示静态封面。系统开启减少动态效果后画面静止，调节参数仍会更新画面。
 
@@ -37,21 +39,22 @@
 
 ## 字体
 
-标题、导航、按钮和场景名统一使用 `base.css` 中的 `--font-display`，中文是 Noto Serif SC，英文是 Cormorant Garamond，字重 500。较长的说明文字沿用无衬线字体。
+标题、导航、主要按钮和场景名使用 `base.css` 中的 `--font-display`，中文是 Noto Serif SC，英文是 Cormorant Garamond，字重 500，数字使用等高数字。「我的声境」的作品卡片和较长的说明文字沿用无衬线字体。
 
-新页面可以直接写中文。`noto-serif-sc-500.woff2` 只包含代码中已有的汉字，其他常用字在 `noto-serif-sc-500-more.woff2`（624 KB），页面用到时浏览器才会下载。最终构建前重新生成一次，新增的字会并入小文件：
+新页面可以直接写中文。`noto-serif-sc-500.woff2`（76 KB）包含代码中已有的汉字，以及 C、E 分支在 2026 年 12 月 28 日已用到的字。其他常用字在 `noto-serif-sc-500-more.woff2`（614 KB），页面用到时浏览器才会下载。最终构建前重新生成一次，新增的字会并入小文件：
 
 ```sh
-python tools/build_title_type.py NotoSerifSC-VF.ttf CormorantGaramond.ttf CormorantGaramond-Italic.ttf
+python tools/build_title_type.py C:/Windows/Fonts/NotoSerifSC-VF.ttf
 ```
 
-三个原始字体不在仓库里，来源和需要的 Python 包写在脚本开头。
+Windows 11 自带这个字体。增加场景时还需要两个 Cormorant Garamond 字体，来源和需要的 Python 包写在脚本开头。
 
 ## 交给 C
 
 - 声音和画面读取同一份 `SceneSettings`，场景 ID 沿用 `src/data/scenes.ts`。
 - 极地木屋的 `rainIntensity` 在画面里是降雪量，配音时不要接雨声。另外两个场景的 `rainIntensity` 是雨量，0 为无雨。
 - 参数变化后，雨雪约 0.5 秒跟上，玻璃水痕、雾和炊烟约 3 到 4 秒。音量渐变接近这个速度时，声画会比较一致。
+- 播放控件放在 `StudioView.vue` 的 `studio-page__intro` 里，标题下面。
 
 ## 代码位置
 
@@ -73,10 +76,10 @@ python tools/build_title_type.py NotoSerifSC-VF.ttf CormorantGaramond.ttf Cormor
 ## 复验
 
 ```sh
-node --test
+npm test
 npm run lint
 npm run build
 npm run dev
 ```
 
-依次打开 `/studio/midnight-city`、`/studio/arctic-cabin` 和 `/studio/quiet-forest`，确认画面在动。再打开 `/explore` 切换场景，确认标题散开后重新写出。测试需要 Node.js 24。
+依次打开 `/studio/midnight-city`、`/studio/arctic-cabin` 和 `/studio/quiet-forest`，拖动三个滑块，确认画面和玻璃珠实时变化。把滑块都拉到 0 再拉回来，标题和面板的位置不变。保存作品后刷新，画面恢复为保存时的样子。再打开 `/explore` 切换场景，确认标题散开后重新写出。测试需要 Node.js 24。
