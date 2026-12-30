@@ -75,6 +75,72 @@ const paintRain: Painter = (context, { amount, time }) => {
   }
 }
 
+/** Snow settles in the pearl: a heap as high as the setting, and flakes that the wind carries. */
+export const paintSnow: Painter = (context, { amount, time, travel }) => {
+  const level = 0.92 - 1.42 * amount
+  const crest = (x: number) =>
+    level -
+    0.2 * Math.cos(x * 1.9 + 0.35) +
+    0.025 * Math.sin(x * 6.1 + 2) +
+    0.012 * Math.sin(x * 13)
+  const behind = (x: number) => level - 0.09 - 0.16 * Math.cos(x * 2.3 - 1.4)
+  const heap = (top: (x: number) => number, lit: string, body: string, shade: string) => {
+    const snow = context.createLinearGradient(-0.25, level - 0.25, 0.3, 1.1)
+    snow.addColorStop(0, lit)
+    snow.addColorStop(0.45, body)
+    snow.addColorStop(1, shade)
+    context.fillStyle = snow
+    context.beginPath()
+    context.moveTo(-1.2, 1.2)
+    for (let x = -1.2; x <= 1.201; x += 0.08) context.lineTo(x, top(x))
+    context.lineTo(1.2, 1.2)
+    context.fill()
+  }
+  const dot = (x: number, y: number, radius: number, color: string) => {
+    context.fillStyle = color
+    context.beginPath()
+    context.arc(x, y, radius, 0, Math.PI * 2)
+    context.fill()
+  }
+  heap(behind, 'rgb(186, 206, 244)', 'rgb(134, 158, 214)', 'rgb(74, 92, 156)')
+
+  const flakes = 12 + amount * 26
+  for (let i = 0; i < flakes; i++) {
+    const near = hash(i, 11) ** 1.6
+    const cycle = time * (0.13 + 0.17 * near) + hash(i, 12)
+    const turn = Math.floor(cycle)
+    const fall = cycle - turn
+    const sway = 0.13 * Math.sin(time * (0.7 + hash(i, 13)) + i * 2.4)
+    const blown = hash(i, turn + 17) * 2.6 + travel * (0.1 + 0.14 * near) + sway
+    const x = mod(blown, 2.6) - 1.3
+    const y = -1.15 + (crest(x) + 1.2) * fall
+    const seen = Math.min(1, fall * 9, (1 - fall) * 12, flakes - i) * (0.55 + 0.45 * near)
+    const radius = 0.022 + 0.042 * near
+    dot(x, y, radius * 2, `rgba(214, 228, 255, ${seen * 0.22})`)
+    dot(x, y, radius, `rgba(246, 250, 255, ${seen})`)
+  }
+
+  heap(crest, 'rgb(255, 255, 255)', 'rgb(224, 234, 252)', 'rgb(136, 158, 214)')
+  for (let i = 0; i < 34; i++) {
+    const x = hash(i, 31) * 2 - 1
+    const depth = 0.07 + 0.95 * hash(i, 32) ** 1.5
+    const y = crest(x) + depth
+    dot(
+      x,
+      y,
+      0.016 + 0.018 * hash(i, 33),
+      i % 3 ? 'rgba(112, 138, 204, 0.24)' : 'rgb(255, 255, 255)',
+    )
+    // Here and there a crystal catches the light.
+    const glint = Math.max(0, Math.sin(time * (0.8 + hash(i, 34)) + i * 1.9)) ** 14
+    if (i % 4 || glint < 0.02) continue
+    context.fillStyle = `rgba(255, 255, 255, ${glint})`
+    context.fillRect(x - 0.012, y - 0.1, 0.024, 0.2)
+    context.fillRect(x - 0.1, y - 0.012, 0.2, 0.024)
+    dot(x, y, 0.036, `rgba(255, 255, 255, ${glint})`)
+  }
+}
+
 /** Threads of air. Gleams run along them, faster and longer in a strong wind. */
 const paintWind: Painter = (context, { amount, travel }) => {
   const bend = 0.06 + 0.14 * amount
