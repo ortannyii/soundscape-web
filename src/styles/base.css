@@ -873,6 +873,11 @@ main:focus {
   line-height: 1.18;
   letter-spacing: 0.04em;
 }
+.explore-heading p {
+  margin-top: 13px;
+  color: var(--muted);
+  line-height: 1.7;
+}
 .explore-toolbar {
   display: flex;
   align-items: center;
@@ -986,6 +991,13 @@ main:focus {
   background: #382b4d;
   border-color: #615172;
 }
+.explore-count {
+  min-height: 19px;
+  margin: 21px 0 13px;
+  color: #bbb0cd;
+  font-size: 13px;
+}
+
 .empty-state {
   display: grid;
   min-height: 255px;
