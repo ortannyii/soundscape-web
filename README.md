@@ -99,13 +99,13 @@ D 模块已合并到 `main`，合并提交为 `3b176af`（PR #1，包含 `b55293
 B 模块在分支 `feat/b-scenes`，已包含 D 合并后的 `main`。
 
 - 启动方式：合并后拉取 `main`，执行 `npm install`、`npm run dev`，打开 [http://127.0.0.1:5173/studio/midnight-city](http://127.0.0.1:5173/studio/midnight-city)。
-- 参数：声音和画面读取同一份 `useSceneStore().settings`。极地木屋的 `rainIntensity` 是降雪量，不要接雨声。画面跟上参数的速度见 [B 模块：场景画面](docs/studio-scenes.md)的「交给 C」。
+- 参数：声音和画面读取同一份 `useSceneStore().settings`。极地木屋的 `rainIntensity` 是降雪量，不要接雨声。画面跟上参数的速度见 [B 模块：场景画面](docs/studio-scenes.md)。
 - 播放控件：放进 `StudioView.vue` 的 `studio-page__intro`，在标题下面，标题的光会自己跟上新位置。
-- 本阶段验收：按上面「B 模块说明与验收」的 6 步操作，`npm test`、`npm run lint`、`npm run build` 通过。
+- 本阶段验收：按上面「B 模块说明与验收」的步骤操作，`npm test`、`npm run lint`、`npm run build` 通过。
 - 合并注意：
   - B 的 PR 请选「Create a merge commit」。E 的整合分支里已有 B 的提交 `06e93db`，改用 squash 或 rebase 后 Git 认不出来，后续冲突会从 5 个文件变成 17 个。
   - C 的 `feat/c-audio-mix` 会在 `SoundPanel.vue` 和 `StudioView.vue` 各有一处冲突。`SoundPanel.vue` 保留 C 的音轨列表。`StudioView.vue` 保留 B 的布局，把 `<ScenePlayback />` 放进 `studio-page__intro`。
-  - E 的 `integration/soundscape-final` 会在五个文件冲突。`StudioControls.vue`、`base.css` 和 `StudioView.vue` 整个取 E 的版本。`README.md` 和 `docs/studio-scenes.md` 只在标出冲突的地方取 E 的内容，其余保留，其中有更新后的字体说明。B 的修复在其他文件里，不会丢。
+  - E 的 `integration/soundscape-final` 会在五个文件冲突。`StudioControls.vue`、`base.css` 和 `StudioView.vue` 整个取 E 的版本。`README.md` 和 `docs/studio-scenes.md` 只在标出冲突的地方取 E 的内容，其余保留，其中有更新后的字体说明。B 在 `base.css` 里给「我的声境」补的两条样式不用保留，E 的页面自带样式。B 的其他修复不在这三个文件里，不会丢。
 
 ## 小组分工
 

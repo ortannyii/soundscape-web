@@ -39,7 +39,7 @@
 
 ## 字体
 
-标题、导航、主要按钮和场景名使用 `base.css` 中的 `--font-display`，中文是 Noto Serif SC，英文是 Cormorant Garamond，字重 500，数字使用等高数字。「我的声境」的作品卡片和较长的说明文字沿用无衬线字体。
+标题、导航、主要按钮和场景名使用 `base.css` 中的 `--font-display`，中文是 Noto Serif SC，英文是 Cormorant Garamond，字重 500，数字使用等高数字。较长的说明文字沿用无衬线字体。
 
 新页面可以直接写中文。`noto-serif-sc-500.woff2`（76 KB）包含代码中已有的汉字，以及 C、E 分支在 2026 年 12 月 28 日已用到的字。其他常用字在 `noto-serif-sc-500-more.woff2`（614 KB），页面用到时浏览器才会下载。最终构建前重新生成一次，新增的字会并入小文件：
 
