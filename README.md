@@ -51,14 +51,27 @@ npm run build
 
 ## A 阶段验收
 
-1. 从首页进入探索，依次切换三个场景，检查双向雾化、编号和主题色。切换中重复点击只会完成当前切换。
+1. 从首页进入探索，依次切换三个场景，检查双向雾化、标题和主题色。切换中重复点击只会完成当前切换。
 2. 用键盘或触屏切换，然后进入当前场景工作台并刷新。极地木屋的路径是 `/studio/arctic-cabin`，旧链接 `/studio/polar-cabin` 仍可打开相同场景。
 3. 从顶部账户菜单打开场景列表，体验搜索、筛选、排序、空结果和收藏，刷新后确认收藏保留。
-4. 在手机上展开场景详情，确认 CTA 和横向滑动可用。开启减少动态效果后复验选景，再运行构建检查。
+4. 在手机上确认「走进去」和横向滑动可用。开启减少动态效果后复验选景，再运行构建检查。
+
+## B 模块说明与验收
+
+工作台 `/studio/:id` 的三个场景用 Canvas 2D 实时绘制，跟随 D 的降雨、风力和光照滑块变化。画布组件是 `src/components/studio/SceneCanvas.vue`，三个场景的绘制代码在 `src/effects/studio/`。参数对应的画面、接入方式和交接说明见 [B 模块：场景画面](docs/studio-scenes.md)。
+
+探索页和工作台的场景标题由光按笔顺写出，切换场景时散成光尘，再写出下一个标题。代码在 `src/effects/title/`。
+
+1. 依次打开 `/studio/midnight-city`、`/studio/arctic-cabin` 和 `/studio/quiet-forest`，确认雨、雪、落叶和光影在动。
+2. 拖动三个滑块，确认画面和玻璃珠实时变化。在午夜都市调高降雨，雨丝和玻璃上的水珠随之变多。
+3. 保存作品后刷新，或从「我的声境」重新打开，画面恢复为保存时的样子。
+4. 缩放窗口、切到其他标签页再返回，画面保持完整并继续播放。系统开启减少动态效果后重新打开，画面静止，滑块仍能改变画面。
+5. 在 `/explore` 切换三个场景，移动指针，确认标题写完后仍有一点光跟随。点击「走进去」，确认进入对应的工作台。
+6. 运行 `npm test`。
 
 ## D 模块说明与验收
 
-工作台 `/studio/:id` 可以调节降雨、风力与光照强度，预览随参数变化（当前为占位预览，B 接入正式画面后读取同一份设置）。「保存作品」会校验名称并保存当前场景与参数，从「我的声境」重新打开时恢复保存时的数值。作品可以重命名、删除，列表支持按名称搜索、按场景筛选和排序。参数接口、存储格式与交接说明见 [D 模块：工作台与作品管理](docs/studio-works.md)。
+工作台 `/studio/:id` 可以调节降雨、风力与光照强度，画面由 B 模块绘制，随参数实时变化。「保存作品」会校验名称并保存当前场景与参数，从「我的声境」重新打开时恢复保存时的数值。作品可以重命名、删除，列表支持按名称搜索、按场景筛选和排序。参数接口、存储格式与交接说明见 [D 模块：工作台与作品管理](docs/studio-works.md)。
 
 1. 打开 `/studio/midnight-city`，调高降雨、降低光照，点「保存作品」。不填名称或超过 30 个字时应提示；填写名称后保存。
 2. 刷新页面，从「我的声境」打开该作品，确认三个滑块与保存时一致；调整参数后「保存修改」，确认同一作品被更新。
@@ -81,6 +94,19 @@ D 模块已合并到 `main`，合并提交为 `3b176af`（PR #1，包含 `b55293
   5. 375px 宽度下底部面板可展开并操作；`npm test`、`npm run lint`、`npm run build` 通过。
 - 合并注意：B 分支合并到 `main` 时，`src/views/StudioView.vue` 会有内容冲突（`src/styles/base.css`、`src/components/SiteHeader.vue` 也可能冲突），按 `docs/studio-works.md` 的说明手工合并。
 
+## B → C 交接
+
+B 模块在分支 `feat/b-scenes`，已包含 D 合并后的 `main`。
+
+- 启动方式：合并后拉取 `main`，执行 `npm install`、`npm run dev`，打开 [http://127.0.0.1:5173/studio/midnight-city](http://127.0.0.1:5173/studio/midnight-city)。
+- 参数：声音和画面读取同一份 `useSceneStore().settings`。极地木屋的 `rainIntensity` 是降雪量，不要接雨声。画面跟上参数的速度见 [B 模块：场景画面](docs/studio-scenes.md)。
+- 播放控件：放进 `StudioView.vue` 的 `studio-page__intro`，在标题下面，标题的光会自己跟上新位置。
+- 本阶段验收：按上面「B 模块说明与验收」的步骤操作，`npm test`、`npm run lint`、`npm run build` 通过。
+- 合并注意：
+  - B 的 PR 请选「Create a merge commit」。E 的整合分支里已有 B 的提交 `06e93db`，改用 squash 或 rebase 后 Git 认不出来，后续冲突会从 5 个文件变成 17 个。
+  - C 的 `feat/c-audio-mix` 会在 `SoundPanel.vue` 和 `StudioView.vue` 各有一处冲突。`SoundPanel.vue` 保留 C 的音轨列表。`StudioView.vue` 保留 B 的布局，把 `<ScenePlayback />` 放进 `studio-page__intro`。
+  - E 的 `integration/soundscape-final` 会在五个文件冲突。`StudioControls.vue`、`base.css` 和 `StudioView.vue` 整个取 E 的版本。`README.md` 和 `docs/studio-scenes.md` 只在标出冲突的地方取 E 的内容，其余保留，其中有更新后的字体说明。B 在 `base.css` 里给「我的声境」补的两条样式不用保留，E 的页面自带样式。B 的其他修复不在这三个文件里，不会丢。
+
 ## 小组分工
 
 | 顺序 | 工作                                             |
@@ -95,7 +121,7 @@ D 模块已合并到 `main`，合并提交为 `3b176af`（PR #1，包含 `b55293
 
 ## 素材来源
 
-三张场景封面由 OpenAI ImageGen 生成，位于 `public/assets/`。[封面素材记录](docs/scene-assets.md)包含文件名和生成提示词。界面图标使用 Lucide。产品范围和分工依据《SoundScape 项目初步策划书 V0.1》。
+三张场景封面由 OpenAI ImageGen 生成，位于 `public/assets/`。[封面素材记录](docs/scene-assets.md)包含文件名和生成提示词。界面图标使用 Lucide。中文字体为 Noto Serif SC，英文字体为 Cormorant Garamond 和 Inter，均采用 SIL OFL 1.1 许可。产品范围和分工依据《SoundScape 项目初步策划书 V0.1》。
 
 - 首页和午夜都市使用 Eugenio Mininni 的《Opalescent》和《Red Lights Adhafera》。午夜都市从原曲第 27 秒淡入。 [Mixkit 曲库](https://mixkit.co/free-stock-music/ambient/)
 - 极地木屋使用 inchadney 的 CC0 立体声壁炉实录，采用 AmbientSounds 编辑的循环片段，转码为本地 AAC。 [原始录音](https://freesound.org/people/inchadney/sounds/132534/) · [循环片段及来源记录](https://github.com/Muges/ambientsounds#sounds)

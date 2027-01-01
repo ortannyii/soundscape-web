@@ -6,11 +6,6 @@ import { useAudioStore } from '../stores/audio'
 const audioStore = useAudioStore()
 
 const page = computed(() => audioStore.pageConfig)
-const mixNote = computed(() => {
-  if (audioStore.pageId === 'quiet-forest') return 'Rain 60% · Stream 40% · 双轨自然录音'
-  if (audioStore.pageId === 'arctic-cabin') return '真实壁炉录音 · 无背景音乐'
-  return '环境配乐 · 无缝循环'
-})
 
 function onKeydown(event: KeyboardEvent) {
   if (event.key === 'Escape') audioStore.setPanelOpen(false)
@@ -51,7 +46,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 
         <p class="sound-panel__scene">{{ page?.label ?? '当前页面无环境声' }}</p>
         <p class="sound-panel__sound">{{ page?.soundName ?? 'Silence' }}</p>
-        <p class="sound-panel__mix">{{ mixNote }}</p>
 
         <div class="sound-panel__status" role="status">
           <span
@@ -152,11 +146,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 
 .sound-panel__eyebrow {
   margin: 0;
-  font-size: 10px;
-  font-weight: 650;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: #b9c6c0a8;
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 500;
+  color: #b9c6c0d9;
 }
 
 .sound-panel__close {
@@ -183,25 +176,19 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 
 .sound-panel__scene {
   margin: 16px 0 0;
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: #a9b7b08f;
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 500;
+  color: #a9b7b0c4;
 }
 
 .sound-panel__sound {
   margin: 6px 0 0;
-  font-family: 'Cormorant Garamond', Baskerville, 'Iowan Old Style', Georgia, serif;
-  font-size: 26px;
+  font-family: var(--font-display);
+  font-size: 30px;
   font-weight: 500;
   letter-spacing: -0.01em;
   line-height: 1.15;
-}
-
-.sound-panel__mix {
-  margin: 6px 0 0;
-  font-size: 11px;
-  color: #aebbb49e;
 }
 
 .sound-panel__status {
@@ -209,8 +196,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
   align-items: center;
   gap: 8px;
   margin-top: 13px;
-  font-size: 12px;
-  color: #c8d4cda8;
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 500;
+  color: #c8d4cdc9;
 }
 
 .sound-panel__dot {
@@ -240,8 +229,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
   margin-top: 18px;
   padding-top: 16px;
   border-top: 1px solid rgba(236, 246, 240, 0.1);
-  font-size: 12px;
-  color: #d3ddd7cc;
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 500;
+  font-variant-numeric: lining-nums;
+  color: #d3ddd7e0;
 }
 
 .sound-switch {

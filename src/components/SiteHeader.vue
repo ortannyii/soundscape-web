@@ -8,7 +8,16 @@ const audioStore = useAudioStore()
 </script>
 
 <template>
-  <header :class="['site-header', { 'site-header--overlay': route.name === 'home' }]">
+  <header
+    :class="[
+      'site-header',
+      {
+        'site-header--overlay': route.name === 'home' || route.name === 'studio',
+        'site-header--home': route.name === 'home',
+        'site-header--studio': route.name === 'studio',
+      },
+    ]"
+  >
     <div class="site-header__inner container">
       <RouterLink :to="{ name: 'home' }" class="wordmark" aria-label="SoundScape 声境首页">
         <span v-if="route.name !== 'home'" class="wordmark__icon" aria-hidden="true">
