@@ -1,6 +1,6 @@
 # SoundScape 声境
 
-**本旧main分支已废弃，最终成品在** **integration/soundscape-final**。本分支用于记录协作过程，含 A 阶段工作。
+:exclamation::exclamation::exclamation:**本旧main分支已废弃，最终成品在** **integration/soundscape-final**。本分支仅用于记录协作过程，含 A 阶段工作。
 
 SoundScape 声境 | 沉浸式交互声景创作平台 | 2026年秋 南开大学软件学院 《前端开发实训》课程期末实践作业（Web端）
 
