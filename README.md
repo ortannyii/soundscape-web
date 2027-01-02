@@ -257,15 +257,15 @@ python tools/build_title_type.py NotoSerifSC-VF.ttf CormorantGaramond.ttf Cormor
 
 ## 小组分工
 
-| 模块 | 工作 | 分支 | 主要提交者 |
+| 模块 | 工作 | 分支 | 主要提交 |
 | --- | --- | --- | --- |
-| A | Vue 工程、公共布局、路由、首页、探索和工作台入口 | `main`（现 `deprecated/old-main`） | 谢昊辰（`cfdace4`、`a4eff14`） |
-| B | 场景视觉、Canvas 粒子与光影、标题光效 | `feat/b-scenes` | shuiw9028-ui（`d9fbf24`、`d155be4` 等） |
-| C | 音轨播放、混音与加载异常处理 | `feat/c-audio-mix` | wenyutong2007-lab（`c1b9093`） |
-| D | 工作台控制、场景状态、作品表单和存档 | `feat/d-studio-works` | zenathy（`b55293f`、`557f0fa`、`f8096a5`） |
-| E | 专注计时与记录、移动端验收和最终构建 | `feature/e-focus` | 3052480760-eng（`8230f93`、`8bd6e72`） |
+| A | Vue 工程、公共布局、路由、首页、探索和工作台入口 | `main`（现 `deprecated/old-main`） | `cfdace4`、`a4eff14` |
+| B | 场景视觉、Canvas 粒子与光影、标题光效 | `feat/b-scenes` | `d9fbf24`、`d155be4` 等 |
+| C | 音轨播放、混音与加载异常处理 | `feat/c-audio-mix` | `c1b9093` |
+| D | 工作台控制、场景状态、作品表单和存档 | `feat/d-studio-works` | `b55293f`、`557f0fa`、`f8096a5` |
+| E | 专注计时与记录、移动端验收和最终构建 | `feature/e-focus` | `8230f93`、`8bd6e72` |
 
-B、C、D 的模块分支通过 Pull Request 合入（PR #1、#2、#3）；分支整合、全流程联调与收尾提交（`3dc0c27`、`dc32a23`、`2850870`、`705ad0a` 等）由 3052480760-eng 与 ortannyii 完成。
+B、C、D 的模块分支通过 Pull Request 合入（PR #1、#2、#3）；此后的整合、联调与收尾提交（`3dc0c27`、`dc32a23`、`2850870`、`705ad0a` 等）直接提交在整合分支上。
 
 ## 相关文档
 
